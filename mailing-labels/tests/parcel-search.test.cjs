@@ -16,13 +16,14 @@ function load(file, imports = {}) {
     const exports = {}
     const fallback = new Proxy(function () {}, { get: (_target, key) => key === '__esModule' ? false : fallback })
     vm.runInNewContext(code, { exports, require: name => imports[name] || fallback, console,
-        window: {}, document: { addEventListener() {}, removeEventListener() {} }, localStorage: { getItem: () => null },
+        window: { addEventListener() {}, removeEventListener() {} }, document: { addEventListener() {}, removeEventListener() {} }, localStorage: { getItem: () => null },
         CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail } },
         setTimeout: () => 0, clearTimeout() {}, URL, Blob })
     return exports
 }
 const { parcelWhere } = load('src/runtime/parcel-query.ts')
-const parcelSelection = load('src/runtime/parcel-selection.ts')
+const layerSource = load('src/runtime/layer-source.ts')
+const parcelSelection = load('src/runtime/parcel-selection.ts', { './layer-source': layerSource })
 const layer = { fields: [{ name: 'PARCEL', type: 'string' }, { name: 'ID', type: 'big-integer' }, { name: 'VALUE', type: 'double' }] }
 test('exact text query preserves leading zeros, escapes apostrophes and treats wildcards literally', () => {
     assert.equal(parcelWhere(layer, 'PARCEL', ' 00123 '), "PARCEL = '00123'")
@@ -43,7 +44,11 @@ test('parcel help is gated and every message resolves', () => {
     assert.ok(!help.buildHelpSections(t, flags).some(s => s.key === 'parcel-search'))
     assert.ok(help.buildHelpSections(t, { ...flags, parcelSearch: true }).some(s => s.key === 'parcel-search'))
 })
-function fixture(queryFeatures) {
+// The class renders through ThemeScope (theme tokens, WIDGETHANDOFF 11.2); tests call the body with fixed tokens.
+const TOKENS = { primary: 'PRIMARY', primaryText: 'PRIMARY_TEXT', surface: 'SURFACE', background: 'BACKGROUND', text: 'TEXT', textSecondary: 'TEXT_SECONDARY',
+    divider: 'DIVIDER', danger: 'DANGER', warning: 'WARNING', warningBg: 'WARNING_BG', info: 'INFO', infoBg: 'INFO_BG', radius: 'RADIUS', radiusLg: 'RADIUS_LG', shadow: 'SHADOW', shadowHover: 'SHADOW_HOVER' }
+const renderTree = instance => instance.render().props.children(TOKENS)
+function fixture(queryFeatures, extraImports = {}) {
     const buffered = { type: 'polygon', rings: [[[10, 10]]] }
     const buffers = []
     class Component { constructor(props) { this.props = props } }
@@ -55,7 +60,9 @@ function fixture(queryFeatures) {
         './translations/default': messages,
         './i18n-t': { __setIntl() {}, __t: id => messages[id] || id, __tc: value => value },
         './parcel-selection': parcelSelection,
+        './layer-source': layerSource,
         './layout': load('src/runtime/layout.ts'),
+        ...extraImports,
         '../config': { LABEL_FORMATS: { avery5160: { width: 189, height: 72, labelsPerRow: 3, rowsPerPage: 10 } } }
     }).default
     const instance = new Widget({ id: 'test', config: {} })
@@ -67,6 +74,7 @@ function fixture(queryFeatures) {
     instance.state.widgetOpen = true
     instance.getCurrentActiveLayer = () => layer
     instance.clearAllHighlights = () => {}
+    instance.realHighlightSelectedFeatures = instance.highlightSelectedFeatures
     instance.highlightSelectedFeatures = async (_features, target) => { assert.equal(target, layer) }
     instance.showMessage = () => {}
     return { instance, buffers, buffered }
@@ -303,7 +311,7 @@ test('render places owner parcels after drawing, before output, with persistent 
     instance.state.selectedLayer = { id: 'parcels' }
     instance.state.labelType = 'owner'
     instance.state.collapsedSections = { 'start-position': true }
-    const root = instance.render()
+    const root = renderTree(instance)
     const workflow = root.props.children[0]
     const keys = workflow.props.children.map(item => item.key)
     assert.ok(keys.indexOf('row-type') < keys.indexOf('draw-section'))
@@ -311,7 +319,7 @@ test('render places owner parcels after drawing, before output, with persistent 
     assert.ok(keys.indexOf('parcel-search-section') < keys.indexOf('output-settings'))
     assert.equal(root.props.children[1].props.children[0].key, 'action-buttons')
     instance.state.labelType = 'physical'
-    const physical = instance.render().props.children[0].props.children.map(item => item.key)
+    const physical = renderTree(instance).props.children[0].props.children.map(item => item.key)
     assert.equal(physical.includes('parcel-search-section'), false)
 })
 
@@ -345,7 +353,7 @@ const findByKey = (node, key) => {
 }
 
 const reviewRows = instance => {
-    const workflow = instance.render().props.children[0]
+    const workflow = renderTree(instance).props.children[0]
     const card = workflow.props.children.find(item => item.key === 'review-list')
     return card ? findByKey(card, 'review').props.rows : null
 }
@@ -378,7 +386,7 @@ test('developer can turn the Review list off: no card, no help section, removals
     const { instance } = reviewFixture()
     instance.toggleRecordExcluded('2')
     instance.props.config = { ...instance.props.config, enableReviewList: false }
-    const keys = instance.render().props.children[0].props.children.map(item => item.key)
+    const keys = renderTree(instance).props.children[0].props.children.map(item => item.key)
     assert.equal(keys.includes('review-list'), false)
     let printed = null
     instance.generatePDF = async features => { printed = features }
@@ -408,7 +416,7 @@ test('removed records never reach the PDF, and removing every record blocks expo
 test('review card renders above the preview with ID, name and address, and clears with the selection', () => {
     const { instance } = reviewFixture()
     instance.toggleRecordExcluded('2')
-    const workflow = instance.render().props.children[0]
+    const workflow = renderTree(instance).props.children[0]
     const keys = workflow.props.children.map(item => item.key)
     assert.ok(keys.includes('review-list'))
     assert.ok(keys.indexOf('review-list') < keys.indexOf('preview-panel'))
@@ -491,4 +499,328 @@ test('Review list strings follow the help writing rules: no em or en dashes, ICU
     for (const k of keys) assert.doesNotMatch(messages[k], /[–—]/, k)
     assert.match(messages.reviewIncludedCount, /\{included\}.*\{total\}/)
     assert.match(messages.reviewRemoveNamed, /\{label\}/)
+})
+
+// ---- Address layers that are not in the map (Esri Community request, 1.5.0) ----
+const URL0 = 'https://example.org/arcgis/rest/services/Parcels/FeatureServer/0'
+const read = file => fs.readFileSync(path.join(root, file), 'utf8')
+
+test('layer URLs are normalized to one feature layer and anything else is refused', () => {
+    assert.equal(layerSource.normalizeLayerUrl(` ${URL0}/?token=abc#x `), URL0)
+    assert.equal(layerSource.normalizeLayerUrl('https://example.org/arcgis/rest/services/Roads/MapServer/12'), 'https://example.org/arcgis/rest/services/Roads/MapServer/12')
+    for (const bad of ['', null, undefined, 'ftp://example.org/FeatureServer/0', 'javascript:alert(1)', 'https://example.org/arcgis/rest/services/Parcels/FeatureServer',
+        'https://example.org/arcgis/rest/services/Parcels/GeocodeServer', '/FeatureServer/0']) assert.equal(layerSource.normalizeLayerUrl(bad), '', String(bad))
+})
+
+test('layer keys: map layer id by default, service URL only when the source is external', () => {
+    const key = layerSource.layerKey
+    assert.equal(key({ selectedLayerId: 'a' }, 'physical'), 'a')
+    assert.equal(key({ selectedLayerId: 'a', selectedLayerUrl: URL0 }, 'physical'), 'a')
+    assert.equal(key({ selectedLayerId: 'a', selectedLayerSource: 'external', selectedLayerUrl: URL0 + '/' }, 'physical'), 'url:' + URL0)
+    assert.equal(key({ selectedLayerId: 'a', selectedLayerSource: 'external', selectedLayerUrl: 'not a url' }, 'physical'), '')
+    assert.equal(key({ ownerLayerSource: 'external', ownerLayerUrl: URL0 }, 'owner'), 'url:' + URL0)
+    assert.equal(key({ ownerLayerSource: 'external', ownerLayerUrl: URL0 }, 'physical'), '')
+    assert.equal(key(undefined, 'owner'), '')
+    assert.equal(layerSource.isExternalKey('url:' + URL0), true)
+    assert.equal(layerSource.isExternalKey('a'), false)
+    assert.equal(layerSource.urlOfKey('url:' + URL0), URL0)
+    assert.equal(layerSource.urlOfKey('a'), '')
+})
+
+test('the parcel layer follows a layer outside the map and still falls back between address types', () => {
+    const pick = parcelSelection.inheritedParcelLayerId
+    assert.equal(pick({ ownerLayerSource: 'external', ownerLayerUrl: URL0, selectedLayerId: 'points' }), 'url:' + URL0)
+    assert.equal(pick({ parcelSearchLayer: 'physical', ownerLayerSource: 'external', ownerLayerUrl: URL0, selectedLayerId: 'points' }), 'points')
+    assert.equal(pick({ ownerLayerSource: 'external', ownerLayerUrl: '', selectedLayerId: 'points' }), 'points')
+})
+
+test('a REST layer definition is described with the Maps SDK field and geometry names', () => {
+    const info = layerSource.describeLayerDefinition({
+        name: 'Tax Parcels', geometryType: 'esriGeometryPolygon', objectIdField: 'OBJECTID',
+        fields: [{ name: 'OBJECTID', type: 'esriFieldTypeOID' }, { name: 'PID', alias: 'Parcel ID', type: 'esriFieldTypeString' },
+            { name: 'ACRES', type: 'esriFieldTypeDouble' }, { name: 'BIG', type: 'esriFieldTypeBigInteger' }, { name: 'UPDATED', type: 'esriFieldTypeDate' }, { type: 'esriFieldTypeString' }]
+    }, URL0)
+    assert.equal(info.title, 'Tax Parcels')
+    assert.equal(info.geometryType, 'polygon')
+    assert.equal(info.objectIdField, 'OBJECTID')
+    assert.deepEqual(info.fields.map(f => [f.name, f.alias, f.type]), [['OBJECTID', 'OBJECTID', 'oid'], ['PID', 'Parcel ID', 'string'],
+        ['ACRES', 'ACRES', 'double'], ['BIG', 'BIG', 'big-integer'], ['UPDATED', 'UPDATED', 'date']])
+    // The same check the parcel settings use: only searchable field types are offered
+    const { isParcelSearchField } = load('src/runtime/parcel-query.ts')
+    assert.deepEqual(info.fields.filter(isParcelSearchField).map(f => f.name), ['OBJECTID', 'PID', 'ACRES', 'BIG'])
+    assert.equal(layerSource.describeLayerDefinition({ fields: [] }, URL0).title, URL0)
+    for (const bad of [null, { error: { code: 499 } }, { layers: [] }, { type: 'Group Layer', fields: [] }]) {
+        assert.throws(() => layerSource.describeLayerDefinition(bad, URL0), /layerSourceNotALayer/)
+    }
+})
+
+function outsideFixture(options = {}) {
+    const created = []
+    class FeatureLayer {
+        constructor(properties) { Object.assign(this, properties); this.loaded = false; this.objectIdField = 'OID'; this.queries = []; created.push(this) }
+        async load() { if (options.fail) throw new Error('offline'); this.loaded = true; return this }
+        createQuery() { return { where: '1=1' } }
+        async queryFeatures(query) { this.queries.push(query); return { features: options.features || [] } }
+        destroy() { this.destroyed = true }
+    }
+    class Polygon { constructor(properties) { Object.assign(this, properties); this.type = 'polygon' } }
+    const f = fixture(async () => ({ features: [] }), { 'esri/layers/FeatureLayer': FeatureLayer, 'esri/geometry/Polygon': Polygon })
+    const mapLayers = { points: { id: 'points', objectIdField: 'OID', createQuery: () => ({}) } }
+    const messages = []
+    f.instance.showMessage = (type, text) => messages.push([type, text])
+    f.instance.state.mapView = { view: { spatialReference: { wkid: 2232 }, resolution: 2, map: { findLayerById: id => mapLayers[id] } } }
+    return { ...f, created, messages, mapLayers, settle: () => new Promise(resolve => setImmediate(resolve)) }
+}
+
+test('a layer outside the map is created once from its URL, loaded, and shared by both address types', async () => {
+    const f = outsideFixture()
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    assert.equal(f.instance.state.selectedLayer, null)
+    await f.settle()
+    assert.equal(f.created.length, 1)
+    assert.equal(f.created[0].url, URL0)
+    assert.equal(f.created[0].listMode, 'hide')
+    assert.equal(f.instance.state.selectedLayer, f.created[0])
+    assert.equal(f.instance.state.ownerLayer, f.created[0])
+    // A second lookup reuses the loaded layer at once
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    assert.equal(f.created.length, 1)
+    assert.equal(f.instance.state.selectedLayer, f.created[0])
+    assert.deepEqual(f.messages, [])
+    f.instance.handleWidgetClose = () => {}
+    f.instance.componentWillUnmount()
+    assert.equal(f.created[0].destroyed, true)
+})
+
+test('map and outside layers mix: physical in the map, owner by URL', async () => {
+    const f = outsideFixture()
+    f.instance.props.config = { selectedLayerId: 'points', ownerLayerSource: 'external', ownerLayerUrl: URL0 }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    assert.equal(f.instance.state.selectedLayer, f.mapLayers.points)
+    await f.settle()
+    assert.equal(f.instance.state.selectedLayer, f.mapLayers.points)
+    assert.equal(f.instance.state.ownerLayer, f.created[0])
+    assert.equal(f.instance.isOutsideMap(f.mapLayers.points), false)
+    assert.equal(f.instance.isOutsideMap(f.created[0]), true)
+})
+
+test('a layer that cannot be loaded leaves no layer, shows one message, and a newer choice wins', async () => {
+    const failed = outsideFixture({ fail: true })
+    failed.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    failed.instance.findSelectedLayer(failed.instance.state.mapView)
+    await failed.settle()
+    assert.equal(failed.instance.state.selectedLayer, null)
+    assert.deepEqual(failed.messages.map(m => m[0]), ['error'])
+    assert.equal(typeof messages.layerSourceLoadFailed, 'string')
+
+    const raced = outsideFixture()
+    raced.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    raced.instance.findSelectedLayer(raced.instance.state.mapView)
+    raced.instance.props.config = { selectedLayerId: 'points' }
+    raced.instance.findSelectedLayer(raced.instance.state.mapView)
+    await raced.settle()
+    assert.equal(raced.instance.state.selectedLayer, raced.mapLayers.points)
+})
+
+test('queries on a layer outside the map ask for the map spatial reference; map layers are left alone', async () => {
+    const f = outsideFixture()
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    assert.deepEqual(f.instance.createLayerQuery(f.created[0]).outSpatialReference, { wkid: 2232 })
+    assert.equal(f.instance.createLayerQuery(f.mapLayers.points).outSpatialReference, undefined)
+    assert.doesNotMatch(read('src/runtime/widget.tsx').replace('const query = layer.createQuery();', ''), /\.createQuery\(\)/)
+})
+
+test('a layer outside the map is highlighted with graphics and never asks for a layer view', async () => {
+    const f = fixture(async () => ({ features: [] }))
+    const outside = { objectIdField: 'OID' }
+    f.instance.externalLayers = { [URL0]: outside }
+    const drawn = []
+    f.instance.addFallbackHighlightGraphics = (features, target) => drawn.push([features, target])
+    f.instance.state.mapView = { view: { whenLayerView: () => { throw new Error('no layer view for a layer outside the map') } } }
+    const features = [{ attributes: { OID: 1 }, geometry: { type: 'point' } }]
+    // The fixture stubs highlightSelectedFeatures; this is the real one.
+    await f.instance.realHighlightSelectedFeatures(features, outside)
+    assert.equal(drawn.length, 1)
+    assert.equal(drawn[0][0], features)
+    assert.equal(drawn[0][1], outside)
+    assert.equal(f.instance.state.selectedFeatures, features)
+    // Mixed setup: the caller names the map layer, but the records came from the outside one
+    const fromOutside = [{ attributes: { OID: 2 }, geometry: { type: 'point' }, layer: outside }]
+    await f.instance.realHighlightSelectedFeatures(fromOutside, { id: 'points', visible: true })
+    assert.equal(drawn.length, 2)
+    assert.equal(drawn[1][1], outside)
+})
+
+test('click selection on a layer outside the map queries the service around the click', async () => {
+    const hit = { attributes: { OID: 5 }, geometry: { type: 'point', x: 10, y: 20 } }
+    const f = outsideFixture({ features: [hit] })
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0, selectionMethod: 'click', enableGeometrySelection: true }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    const highlighted = [], added = []
+    f.instance.highlightSelectedFeatures = async features => { highlighted.push(features) }
+    f.instance.addSelectedGeometry = geometry => { added.push(geometry) }
+    f.instance.state.mapView.view.hitTest = () => { throw new Error('nothing to hit-test for a layer outside the map') }
+    await f.instance.onMapClick({ mapPoint: { x: 100, y: 200, spatialReference: { wkid: 2232 } }, stopPropagation() {} })
+    const query = f.created[0].queries[0]
+    assert.equal(query.spatialRelationship, 'intersects')
+    assert.equal(query.num, 1)
+    assert.deepEqual(query.outSpatialReference, { wkid: 2232 })
+    // 6 pixels of slack at a resolution of 2 map units per pixel
+    assert.deepEqual([...query.geometry.rings[0][0]], [88, 188])
+    assert.deepEqual([...query.geometry.rings[0][2]], [112, 212])
+    assert.equal(highlighted.length, 1)
+    assert.equal(highlighted[0][0], hit)
+    assert.equal(added[0], hit.geometry)
+})
+
+test('the graphics layer exists whenever a layer outside the map is used, even with drawing off', () => {
+    const made = []
+    class GraphicsLayer { constructor(properties) { Object.assign(this, properties); made.push(this) } }
+    const f = fixture(async () => ({ features: [] }), { 'esri/layers/GraphicsLayer': GraphicsLayer })
+    const clicks = []
+    const view = { map: { add() {} }, on: (name, fn) => clicks.push(name) }
+    f.instance.props.config = { enableGeometrySelection: false, selectionMethod: 'both', selectedLayerId: 'points' }
+    f.instance.setupGraphicsLayer({ view })
+    assert.equal(made.length, 0)
+    f.instance.props.config = { enableGeometrySelection: false, selectionMethod: 'both', selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    f.instance.setupGraphicsLayer({ view })
+    assert.equal(made.length, 1)
+    assert.deepEqual(clicks, [])
+    f.instance.props.config = { ...f.instance.props.config, enableGeometrySelection: true }
+    f.instance.setupGraphicsLayer({ view })
+    assert.deepEqual(clicks, ['click'])
+})
+
+test('parcel selection uses the layer it is handed when the parcel layer is not in the map', async () => {
+    const f = panelFixture({ single: true })
+    const inMap = f.props.view.map.findLayerById()
+    f.props.layer = { ...inMap, marker: 'outside' }
+    f.props.layerId = 'url:' + URL0
+    f.props.view.map.findLayerById = () => undefined
+    f.input().onChange({ target: { value: '001' } })
+    await f.button('parcelSearchFind').onClick()
+    assert.equal(f.queries.length >= 2, true)
+    assert.equal(f.overlays[0].graphics.length, 1)
+    f.cleanup()
+})
+
+test('settings stay free of the Maps SDK and offer the layer source the same way for both address types', () => {
+    for (const file of ['src/setting/setting.tsx', 'src/setting/ParcelSearchSettings.tsx', 'src/runtime/layer-source.ts', 'src/runtime/parcel-selection.ts', 'src/runtime/parcel-query.ts']) {
+        assert.doesNotMatch(read(file), /from ['"](esri|@arcgis)\//, file)
+    }
+    const setting = read('src/setting/setting.tsx')
+    assert.match(setting, /this\.renderLayerPicker\('physical'\)/)
+    assert.match(setting, /this\.renderLayerPicker\('owner'\)/)
+    assert.match(setting, /delete plain\.selectedLayerDataSource/)
+    assert.match(setting, /delete plain\.ownerLayerDataSource/)
+    const strings = load('src/setting/translations/default.ts').default
+    for (const id of setting.match(/__t\(['"]\w+['"]/g).map(call => call.slice(5, -1))) assert.equal(typeof strings[id], 'string', id)
+})
+
+// ---- Playbook pins (WIDGETHANDOFF Sections 10.8, 11 and 20) ----
+function standardsTree(mutate) {
+    const f = fixture(async () => ({ features: [] }), {
+        'jimu-ui': { Button: 'Button', Alert: 'Alert', TextInput: 'TextInput', Select: 'Select', Option: 'Option', Checkbox: 'Checkbox',
+            Modal: 'Modal', ModalHeader: 'ModalHeader', ModalBody: 'ModalBody', ModalFooter: 'ModalFooter' },
+        'calcite-components': { CalciteIcon: 'CalciteIcon', CalciteChip: 'CalciteChip', CalciteLoader: 'CalciteLoader' }
+    })
+    const i = f.instance
+    i.props.config = { enableParcelSearch: true, selectedLayerId: 'parcels', enableGeometrySelection: true, geocodeUrl: 'https://example.org/GeocodeServer',
+        enabledAddressTypes: { physical: true, owner: true }, selectedFields: { name: 'NAME' }, ownerFields: { name: 'NAME' }, useMapWidgetIds: ['map'] }
+    i.state.selectedLayer = { id: 'parcels' }
+    i.state.collapsedSections = {}
+    i.state.selections = [{ selectionId: 's', geometry: {}, featureObjectIds: [1], features: [{ attributes: { OID: 1, NAME: 'Ann' } }] }]
+    i.state.selectedFeatureCount = 1
+    i.state.isDrawing = true; i.state.currentTool = 'multipoint'; i.state.multipointLocations = [1]
+    i.state.userMessage = { type: 'success', text: 'Done' }
+    i.state.showConfirmDialog = { show: true, message: 'Sure?', onConfirm() {} }
+    i.state.addressSearchText = 'main'; i.state.addressSearchLoading = true
+    i.state.helpHintDismissed = false
+    if (mutate) mutate(i)
+    return { instance: i, tree: renderTree(i) }
+}
+
+test('runtime panel is built from jimu-ui and Calcite controls only (11.1)', () => {
+    const { tree } = standardsTree()
+    const raw = collect(tree, n => ['button', 'input', 'select', 'textarea', 'img', 'svg'].includes(n.type))
+    // The one exception is the first-run hint link, whose markup Section 10.5 prescribes.
+    assert.deepEqual(raw.map(n => n.key), ['hint-link'])
+    for (const type of ['Button', 'Select', 'TextInput', 'Checkbox', 'Alert', 'Modal', 'CalciteChip', 'CalciteLoader']) {
+        assert.ok(collect(tree, n => n.type === type).length > 0, type)
+    }
+    // Icon-only buttons carry the same text in title and aria-label
+    for (const button of collect(tree, n => n.type === 'Button' && n.props.icon === true)) {
+        assert.ok(button.props['aria-label'], button.key)
+        assert.equal(button.props.title, button.props['aria-label'], button.key)
+    }
+    for (const control of collect(tree, n => n.type === 'Select' || n.type === 'TextInput')) assert.ok(control.props['aria-label'], control.props.id)
+})
+
+test('runtime colors come from theme tokens through ThemeScope (11.2)', () => {
+    const source = read('src/runtime/widget.tsx')
+    assert.match(source, /jsx\(ThemeScope, \{ children: \(tokens: Tokens\) => this\.renderBody\(tokens\) \}\)/)
+    const body = source.slice(source.indexOf('renderBody = (tokens: Tokens) =>'))
+    assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/)
+    assert.doesNotMatch(body, /rgba?\(/)
+    assert.match(read('src/runtime/components/ThemeScope.tsx'), /props\.children\(useTokens\(\)\)/)
+    const { tree } = standardsTree()
+    assert.equal(tree.props.style.background, 'BACKGROUND')
+    assert.equal(tree.props.style.color, 'TEXT')
+})
+
+test('one polite live region carries the latest message (11.4)', () => {
+    const { tree } = standardsTree()
+    const live = collect(tree, n => n.props && n.props['aria-live'])
+    assert.equal(live.length, 1)
+    assert.equal(live[0].props.role, 'status')
+    assert.equal(live[0].props['aria-live'], 'polite')
+    assert.equal(live[0].props['aria-atomic'], 'true')
+    assert.equal(live[0].props.children, 'Done')
+    assert.equal(findByKey(tree, 'user-message').props['aria-hidden'], 'true')
+    const quiet = standardsTree(i => { i.state.userMessage = { type: null, text: '' } }).tree
+    assert.equal(findByKey(quiet, 'live-region').props.children, '')
+    assert.equal(findByKey(quiet, 'user-message'), null)
+})
+
+test('the address type switch is two pressed-state buttons and changes the type once', () => {
+    const { instance, tree } = standardsTree(i => { i.state.labelType = 'physical' })
+    const changes = []
+    instance.onLabelTypeChange = kind => changes.push(kind)
+    const owner = findByKey(tree, 'opt-owner'), physical = findByKey(tree, 'opt-physical')
+    assert.deepEqual([owner.props['aria-pressed'], physical.props['aria-pressed']], ['false', 'true'])
+    physical.props.onClick(); owner.props.onClick()
+    assert.deepEqual(changes, ['owner'])
+})
+
+test('no em or en dashes in any shipped text, and every runtime string resolves (10.8, 20)', () => {
+    const settings = load('src/setting/translations/default.ts').default
+    for (const [name, strings] of [['runtime', messages], ['setting', settings]]) {
+        for (const [key, value] of Object.entries(strings)) assert.doesNotMatch(String(value), /[–—]/, `${name}.${key}`)
+    }
+    for (const file of ['src/runtime/widget.tsx', 'src/setting/setting.tsx', 'src/runtime/layer-source.ts', 'src/runtime/components/ThemeScope.tsx', 'README.md', 'CHANGELOG.md']) {
+        assert.doesNotMatch(read(file), /[–—]/, file)
+    }
+    const source = read('src/runtime/widget.tsx')
+    for (const id of source.match(/__t\(["']\w+["']/g).map(call => call.slice(5, -1))) assert.equal(typeof messages[id], 'string', id)
+    for (const unit of ['feet', 'meters', 'kilometers', 'miles']) assert.equal(typeof messages[`parcelUnit_${unit}`], 'string')
+    assert.match(messages.selectedCount, /\{count\}/)
+    assert.match(messages.ofTotal, /\{total\}/)
+})
+
+test('help guide mentions a layer that does not load only when a layer outside the map is used', () => {
+    const flags = { mapConnected: true, geometrySelection: true, addressSearch: false, ownerAddresses: false }
+    const t = id => { assert.equal(typeof messages[id], 'string', id); return messages[id] }
+    const trouble = on => help.buildHelpSections(t, { ...flags, outsideLayer: on }).find(s => s.key === 'trouble').body
+    assert.equal(trouble(false).includes(messages.helpTroubleLayer), false)
+    const lines = trouble(true)
+    assert.ok(lines.includes(messages.helpTroubleLayer))
+    assert.equal(lines[lines.length - 1], messages.helpTroubleContact)
+    assert.match(messages.helpTroubleLayer, /^[^:]+: .+\.$/)
+    for (const word of ['instance', 'session', 'persist', 'sync', 'toggle', 'modal']) assert.doesNotMatch(messages.helpTroubleLayer.toLowerCase(), new RegExp(`\\b${word}`))
+    // Buttons are named exactly as the interface shows them (10.8 rule 2)
+    assert.ok(messages.helpExport2.includes(messages.printLabels))
 })

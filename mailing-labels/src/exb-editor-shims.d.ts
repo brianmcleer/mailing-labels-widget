@@ -145,6 +145,8 @@ declare module 'jimu-core' {
   export const DataSourceManager: any
   export const DataSourceComponent: any
   export const AllDataSourceTypes: any
+  export const DataSourceTypes: any
+  export const SessionManager: any
   export const dataSourceUtils: any
   export const lodash: any
   export const hooks: any
@@ -152,6 +154,10 @@ declare module 'jimu-core' {
   export function loadArcGISJSAPIModules (modules: string[], options?: any): Promise<any[]>
   export const ReactRedux: any
   export const MutableStoreManager: any
+  export const MessageType: any
+  export type Message = any
+  export type MessageDescription = any
+  export abstract class AbstractMessageAction { widgetId: string; abstract filterMessageDescription (d: any): boolean; abstract filterMessage (m: any): boolean; abstract onExecute (m: any, c?: any): Promise<boolean> | boolean }
 
   const _default: any
   export default _default
@@ -216,6 +222,12 @@ declare module 'jimu-ui/advanced/setting-components' {
   export const SettingSection: any
   export const SettingRow: any
   export const SettingCollapse: any
+  const _default: any
+  export default _default
+}
+
+declare module 'jimu-ui/advanced/data-source-selector' {
+  export const DataSourceSelector: any
   const _default: any
   export default _default
 }

@@ -29,6 +29,22 @@ export interface Config {
     /** Selected layer ID for owner address data (optional - can be same as selectedLayerId) */
     ownerLayerId?: string
 
+    /**
+     * Where the physical address layer comes from. 'map' (default) uses selectedLayerId,
+     * a layer in the web map. 'external' uses selectedLayerUrl, a feature layer that is
+     * not in the map, so the map stays free of extra layers.
+     */
+    selectedLayerSource?: 'map' | 'external'
+    /** REST URL of the physical address layer when selectedLayerSource is 'external' */
+    selectedLayerUrl?: string
+    /** Data source picked in settings for the physical layer (app specific, not exported) */
+    selectedLayerDataSource?: any
+
+    /** Same three settings for the owner address layer */
+    ownerLayerSource?: 'map' | 'external'
+    ownerLayerUrl?: string
+    ownerLayerDataSource?: any
+
     /** Physical address field mappings */
     selectedFields?: FieldMappings
 
@@ -291,6 +307,10 @@ export const DEFAULT_CONFIG: Config = {
     useMapWidgetIds: [],
     selectedLayerId: '',
     ownerLayerId: '',
+    selectedLayerSource: 'map',
+    selectedLayerUrl: '',
+    ownerLayerSource: 'map',
+    ownerLayerUrl: '',
     selectedFields: {
         name: '',
         nameCustomText: '',

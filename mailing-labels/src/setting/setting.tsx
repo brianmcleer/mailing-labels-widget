@@ -2,11 +2,14 @@ import ParcelSearchSettings from './ParcelSearchSettings'
 ﻿import { AllWidgetSettingProps } from 'jimu-for-builder'
 import { MapWidgetSelector, SettingSection, SettingRow } from 'jimu-ui/advanced/setting-components'
 import { TextInput, Label, Switch, Select, Option, Button, Checkbox, Alert } from 'jimu-ui'
-import { React, Immutable, DataSourceManager, getAppStore } from 'jimu-core'
+import { React, Immutable, DataSourceManager, DataSourceTypes, getAppStore } from 'jimu-core'
 import { MapViewManager } from 'jimu-arcgis'
 import __i18nDefaults from './translations/default'
 import { __setIntl, __tc } from './i18n-t'
+import { LayerKind, layerConfigKeys, layerKey, layerSource, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
 let __i18nIntl: any = null
+/** Provided by the Experience Builder bundler; declared here because the widget tsconfig loads no ambient types. */
+declare const require: any
 /** Module translator: app language via the widget intl, English from default.ts, {name} values filled. */
 const __t = (id: string, values?: { [key: string]: any }): string => {
   const msg: string = (__i18nDefaults as any)[id] ?? id
@@ -27,6 +30,13 @@ interface Config {
     parcelSearchFieldAlias?: string
     selectedLayerId?: string
     ownerLayerId?: string // Separate layer for owner addresses
+    // Layers that are not in the map (see runtime/layer-source.ts)
+    selectedLayerSource?: 'map' | 'external'
+    selectedLayerUrl?: string
+    selectedLayerDataSource?: any
+    ownerLayerSource?: 'map' | 'external'
+    ownerLayerUrl?: string
+    ownerLayerDataSource?: any
     selectionLayerId?: string
     selectedFields?: {
         name: string
@@ -69,8 +79,21 @@ type SettingProps = AllWidgetSettingProps<Config> & {
     useMapWidgetIds?: string[] | any
 }
 
+/** What the settings panel knows about a layer that is not in the map, by service URL. */
+interface ExternalLayerInfo {
+    status: 'loading' | 'ok' | 'error'
+    title: string
+    geometryType: string
+    fields: any[]
+    message: string
+}
+
+const ADDRESS_KINDS: LayerKind[] = ['physical', 'owner']
+
 interface State {
     config: Config
+    externalInfo: { [url: string]: ExternalLayerInfo }
+    DataSourceSelector: any
     availableLayers: any[]
     availableFields: any[]
     ownerAvailableFields: any[] // Fields for owner layer
@@ -81,6 +104,7 @@ interface State {
     geocodeTestStatus: 'idle' | 'testing' | 'ok' | 'error'
     geocodeTestMessage: string
     importExportStatus: string | null
+    importExportFailed: boolean
 }
 
 export default class Setting extends React.PureComponent<SettingProps, State> {
@@ -132,6 +156,8 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 enableGeometrySelection: false,
                 selectionMethod: 'click'
             },
+            externalInfo: {},
+            DataSourceSelector: null,
             availableLayers: [],
             availableFields: [],
             ownerAvailableFields: [],
@@ -141,11 +167,23 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             layerLoadError: null,
             geocodeTestStatus: 'idle',
             geocodeTestMessage: '',
-            importExportStatus: null
+            importExportStatus: null,
+            importExportFailed: false
         }
     }
 
+    private unmounted = false
+
     componentDidMount() {
+        // The data picker is loaded on demand so the panel still opens if that bundle is slow.
+        // @ts-ignore -- Experience Builder resolves this builder module at runtime.
+        import('jimu-ui/advanced/data-source-selector').then((mod: any) => {
+            const picker = mod?.DataSourceSelector ?? mod?.default?.DataSourceSelector ?? null
+            if (picker && !this.unmounted) this.setState({ DataSourceSelector: picker })
+        }).catch(() => { /* The REST URL box still works without the picker. */ })
+
+        ADDRESS_KINDS.forEach(kind => this.loadExternalInfoFor(this.state.config, kind))
+
         // Give maps more time to initialize when there are multiple maps
         setTimeout(() => {
             this.loadLayersFromMap()
@@ -160,12 +198,160 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         }, 10000) // Third try after 10s
     }
 
-    componentDidUpdate(prevProps: SettingProps) {
+    componentWillUnmount() {
+        this.unmounted = true
+    }
+
+    componentDidUpdate(prevProps: SettingProps, prevState?: State) {
         if (prevProps.config?.useMapWidgetIds !== this.props.config?.useMapWidgetIds) {
             setTimeout(() => {
                 this.loadLayersFromMap()
             }, 1000)
         }
+        // Read the layer definition whenever an address type points at a new layer outside the map.
+        if (prevState && prevState.config !== this.state.config) {
+            ADDRESS_KINDS.forEach(kind => {
+                if (layerKey(prevState.config, kind) !== layerKey(this.state.config, kind)) {
+                    this.loadExternalInfoFor(this.state.config, kind)
+                }
+            })
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Address layers that are not in the map
+    // ---------------------------------------------------------------
+
+    private setExternalInfo = (url: string, info: ExternalLayerInfo) => {
+        if (this.unmounted) return
+        this.setState(prev => ({ externalInfo: { ...prev.externalInfo, [url]: info } }))
+    }
+
+    /**
+     * A token for services of the signed-in portal. Public services need none.
+     * SessionManager is read lazily instead of imported by name: a named import of
+     * something an Experience Builder build does not export fails the whole settings
+     * bundle, and here the worst case is only an unsigned request (WIDGETHANDOFF Section 2).
+     */
+    private tokenFor = async (url: string): Promise<string> => {
+        try {
+            const core: any = require('jimu-core')
+            const session: any = core?.SessionManager?.getInstance?.()?.getSessionByUrl?.(url)
+            if (!session) return ''
+            const token = typeof session.getToken === 'function' ? await session.getToken(url) : session.token
+            return typeof token === 'string' ? token : ''
+        } catch (error) {
+            return ''
+        }
+    }
+
+    private fetchLayerDefinition = async (url: string): Promise<any> => {
+        const token = await this.tokenFor(url)
+        const resp = await fetch(`${url}?f=json${token ? `&token=${encodeURIComponent(token)}` : ''}`, { method: 'GET' })
+        if (!resp.ok) throw new Error('layerSourceLoadFailed')
+        const data = await resp.json()
+        // ArcGIS error responses come back as 200s with an `error` payload
+        if (data?.error) throw new Error('layerSourceLoadFailed')
+        return data
+    }
+
+    /** Fallback when the service cannot be read directly: use what the app's data source already knows. */
+    private definitionFromDataSource = async (dataSourceId: string): Promise<any> => {
+        const ds: any = DataSourceManager.getInstance().getDataSource(dataSourceId)
+        if (!ds) return null
+        await ds.ready?.()
+        const definition = ds.getLayerDefinition?.()
+        return Array.isArray(definition?.fields) ? definition : null
+    }
+
+    private loadExternalInfoFor = (config: any, kind: LayerKind) => {
+        const key = layerKey(config, kind)
+        if (!isExternalKey(key)) return
+        this.loadExternalInfo(urlOfKey(key), config?.[layerConfigKeys(kind).dataSource]?.dataSourceId)
+    }
+
+    private loadExternalInfo = async (url: string, dataSourceId?: string) => {
+        const known = this.state.externalInfo[url]
+        if (!url || (known && known.status !== 'error')) return
+        const empty = { title: '', geometryType: '', fields: [], message: '' }
+        this.setExternalInfo(url, { ...empty, status: 'loading' })
+        try {
+            let definition: any = null
+            try {
+                definition = await this.fetchLayerDefinition(url)
+            } catch (error) {
+                definition = dataSourceId ? await this.definitionFromDataSource(dataSourceId) : null
+                if (!definition) throw error
+            }
+            const info = describeLayerDefinition(definition, url)
+            this.setExternalInfo(url, { status: 'ok', title: info.title, geometryType: info.geometryType, fields: info.fields, message: '' })
+        } catch (error: any) {
+            this.setExternalInfo(url, {
+                ...empty,
+                status: 'error',
+                message: error?.message === 'layerSourceNotALayer' ? __t('layerSourceNotALayer') : __t('layerSourceLoadFailed')
+            })
+        }
+    }
+
+    /** Data sources this widget uses: one per address type that points at app data outside the map. */
+    private collectUseDataSources = (config: any): any[] => {
+        const list: any[] = []
+        ADDRESS_KINDS.forEach(kind => {
+            const picked = layerSource(config, kind) === 'external' ? config?.[layerConfigKeys(kind).dataSource] : null
+            const plain = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
+            if (plain?.dataSourceId && !list.some(item => item.dataSourceId === plain.dataSourceId)) list.push(plain)
+        })
+        return list
+    }
+
+    /** Save layer settings and keep the widget's data source list in step, in one change. */
+    private updateLayerConfig = (updates: Partial<Config>) => {
+        const newConfig = { ...this.state.config, ...updates }
+        this.setState({ config: newConfig })
+        this.props.onSettingChange({
+            id: this.props.id,
+            config: newConfig,
+            useDataSources: this.collectUseDataSources(newConfig)
+        })
+    }
+
+    onLayerSourceChange = (kind: LayerKind, value: string) => {
+        this.updateLayerConfig({ [layerConfigKeys(kind).source]: value === 'external' ? 'external' : 'map' } as any)
+    }
+
+    onExternalUrlChange = (kind: LayerKind, value: string) => {
+        const keys = layerConfigKeys(kind)
+        // A typed URL replaces any data picked from the list.
+        this.updateLayerConfig({ [keys.url]: (value || '').trim(), [keys.dataSource]: undefined } as any)
+    }
+
+    onExternalDataSourceChange = async (kind: LayerKind, picked: any) => {
+        const keys = layerConfigKeys(kind)
+        const list: any[] = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
+        const selected = Array.isArray(list) ? list[0] : null
+        if (!selected?.dataSourceId) {
+            this.updateLayerConfig({ [keys.url]: '', [keys.dataSource]: undefined } as any)
+            return
+        }
+        let url = ''
+        try {
+            const ds: any = DataSourceManager.getInstance().getDataSource(selected.dataSourceId)
+            if (ds) {
+                await ds.ready?.()
+                url = ds.getDataSourceJson?.()?.url || ds.url || ds.layer?.url || ''
+            }
+        } catch (error) {
+            url = ''
+        }
+        this.updateLayerConfig({ [keys.url]: url, [keys.dataSource]: selected } as any)
+    }
+
+    /** Fields to offer in the field mapping for an address type, wherever its layer lives. */
+    private fieldsFor = (kind: LayerKind): any[] => {
+        const key = layerKey(this.state.config, kind)
+        if (isExternalKey(key)) return this.state.externalInfo[urlOfKey(key)]?.fields || []
+        return kind === 'physical' ? this.state.availableFields : this.state.ownerAvailableFields
     }
 
     waitForMapView = (mapWidgetId: string, timeout: number): Promise<any> => {
@@ -327,7 +513,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 console.error('Failed to get map view after 30 seconds')
                 this.setState({
                     isLoadingLayers: false,
-                    layerLoadError: 'Could not connect to the selected map. The map may still be loading. Please wait and try again.',
+                    layerLoadError: __t('mapConnectFailed'),
                     availableLayers: []
                 })
                 return
@@ -348,7 +534,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 console.log('No layers found in map')
                 this.setState({
                     isLoadingLayers: false,
-                    layerLoadError: 'No layers found in the selected map.',
+                    layerLoadError: __t('mapHasNoLayers'),
                     availableLayers: []
                 })
                 return
@@ -397,7 +583,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             console.error('Error loading layers from map:', error)
             this.setState({
                 isLoadingLayers: false,
-                layerLoadError: `Error: ${__tc(error.message, "unknownErrorOccurredWhileLoadingLayers")}`,
+                layerLoadError: __t('errorWithDetail', { detail: __tc(error.message, "unknownErrorOccurredWhileLoadingLayers") }),
                 availableLayers: []
             })
         }
@@ -566,19 +752,19 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
     testGeocodeUrl = async () => {
         const url = (this.state.config.geocodeUrl || '').trim()
         if (!url) {
-            this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: 'Enter a URL first.' })
+            this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: __t('geocodeEnterUrl') })
             return
         }
 
         // Strip trailing slash to keep things tidy
         const baseUrl = url.replace(/\/+$/, '')
-        this.setState({ geocodeTestStatus: 'testing', geocodeTestMessage: 'Contacting service...' })
+        this.setState({ geocodeTestStatus: 'testing', geocodeTestMessage: __t('geocodeContacting') })
 
         try {
             // The service root in JSON form returns capabilities/serviceDescription/etc.
             const resp = await fetch(`${baseUrl}?f=json`, { method: 'GET' })
             if (!resp.ok) {
-                this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: `HTTP ${resp.status}` })
+                this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: __t('geocodeHttpStatus', { status: resp.status }) })
                 return
             }
             const data = await resp.json()
@@ -591,10 +777,10 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             // A geocode service should advertise either addressFields or singleLineAddressField
             const looksLikeGeocoder = !!(data?.addressFields || data?.singleLineAddressField || data?.capabilities)
             if (!looksLikeGeocoder) {
-                this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: 'URL responded but does not look like a GeocodeServer.' })
+                this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: __t('geocodeNotAGeocoder') })
                 return
             }
-            this.setState({ geocodeTestStatus: 'ok', geocodeTestMessage: 'Geocoder reachable.' })
+            this.setState({ geocodeTestStatus: 'ok', geocodeTestMessage: __t('geocodeReachable') })
         } catch (err: any) {
             this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: __tc(err?.message, "requestFailed") })
         }
@@ -663,6 +849,9 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             const plain: any = cfg?.asMutable ? cfg.asMutable({ deep: true }) : { ...cfg }
             // Map bindings are app-specific and are intentionally not exported
             delete plain.useMapWidgetIds
+            // Data picked from this app's data list is app-specific too; the layer URL is exported instead
+            delete plain.selectedLayerDataSource
+            delete plain.ownerLayerDataSource
             const xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
                 + '<mailingLabelsConfig version="1">\n'
                 + this.objectToXml(plain, '  ')
@@ -676,9 +865,9 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             a.click()
             a.remove()
             URL.revokeObjectURL(url)
-            this.setState({ importExportStatus: 'Settings exported to mailing-labels-settings.xml.' })
+            this.setState({ importExportFailed: false, importExportStatus: __t('settingsExported', { file: 'mailing-labels-settings.xml' }) })
         } catch (err: any) {
-            this.setState({ importExportStatus: 'Export failed: ' + (__tc(err?.message, "unknownError")) })
+            this.setState({ importExportFailed: true, importExportStatus: __t('settingsExportFailed', { detail: __tc(err?.message, "unknownError") }) })
         }
     }
 
@@ -699,31 +888,37 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             try {
                 const doc = new DOMParser().parseFromString(String(reader.result), 'application/xml')
                 if (doc.getElementsByTagName('parsererror').length > 0) {
-                    throw new Error('File is not valid XML.')
+                    throw new Error(__t('settingsImportNotXml'))
                 }
                 const root = doc.documentElement
                 if (root.nodeName !== 'mailingLabelsConfig') {
-                    throw new Error('Not a Mailing Labels settings file.')
+                    throw new Error(__t('settingsImportWrongFile'))
                 }
                 const imported = this.xmlToObject(root)
                 // Never let an import overwrite the map binding for this app
                 delete imported.useMapWidgetIds
-                const merged = {
+                delete imported.selectedLayerDataSource
+                delete imported.ownerLayerDataSource
+                const merged: any = {
                     ...this.state.config,
                     ...imported,
                     useMapWidgetIds: this.state.config.useMapWidgetIds
                 }
-                this.setState({ config: merged, importExportStatus: 'Settings imported successfully.' })
+                // Imported layers outside the map are addressed by URL, not by this app's data list
+                if ('selectedLayerUrl' in imported || 'selectedLayerSource' in imported) merged.selectedLayerDataSource = undefined
+                if ('ownerLayerUrl' in imported || 'ownerLayerSource' in imported) merged.ownerLayerDataSource = undefined
+                this.setState({ config: merged, importExportFailed: false, importExportStatus: __t('settingsImported') })
                 this.props.onSettingChange({
                     id: this.props.id,
-                    config: merged
+                    config: merged,
+                    useDataSources: this.collectUseDataSources(merged)
                 })
             } catch (err: any) {
-                this.setState({ importExportStatus: 'Import failed: ' + (__tc(err?.message, "unknownError")) })
+                this.setState({ importExportFailed: true, importExportStatus: __t('settingsImportFailed', { detail: __tc(err?.message, "unknownError") }) })
             }
         }
         reader.onerror = () => {
-            this.setState({ importExportStatus: 'Import failed: could not read the file.' })
+            this.setState({ importExportFailed: true, importExportStatus: __t('settingsImportFailed', { detail: __t('settingsImportUnreadable') }) })
         }
         reader.readAsText(file)
     }
@@ -732,16 +927,19 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
     // Render helpers (standard jimu-ui setting layout)
     // ---------------------------------------------------------------
 
-    /** Display labels for address field mapping keys */
-    private static readonly FIELD_LABELS: Record<string, string> = {
-        address1: 'Address 1',
-        address2: 'Address 2 (unit, suite)',
-        city: 'City',
-        state: 'State',
-        zip: 'ZIP Code',
-        country: 'Country',
-        company: 'Company'
+    /** Translation keys for the address field mapping labels */
+    private static readonly FIELD_LABEL_KEYS: Record<string, string> = {
+        address1: 'fieldLabelAddress1',
+        address2: 'fieldLabelAddress2',
+        city: 'fieldLabelCity',
+        state: 'fieldLabelState',
+        zip: 'fieldLabelZip',
+        country: 'fieldLabelCountry',
+        company: 'fieldLabelCompany'
     }
+
+    private fieldLabel = (key: string): string =>
+        Setting.FIELD_LABEL_KEYS[key] ? __t(Setting.FIELD_LABEL_KEYS[key]) : key.charAt(0).toUpperCase() + key.slice(1)
 
     /** A label stacked above a full-width control. Keeps every input aligned in the narrow panel. */
     private stackedRow = (labelText: string, control: React.ReactNode, key?: string) => (
@@ -783,6 +981,106 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         </Select>
     )
 
+    /** Layer source picker for one address type: a layer in the map, or one that is not in the map. */
+    private renderLayerPicker = (kind: LayerKind) => {
+        const { config, availableLayers, layerLoadError } = this.state
+        const keys = layerConfigKeys(kind)
+        const source = layerSource(config, kind)
+        const layerLabel = kind === 'physical' ? __t("uiPhysicalAddressLayer") : __t("uiOwnerAddressLayer")
+        const sourceRow = this.stackedRow(__t("layerSourceLabel"),
+            <Select
+                className="ml-control"
+                size="sm"
+                value={source}
+                onChange={(evt: any) => this.onLayerSourceChange(kind, evt.target.value)}
+                aria-label={`${layerLabel}: ${__t("layerSourceLabel")}`}
+            >
+                <Option value="map">{__t("layerSourceMap")}</Option>
+                <Option value="external">{__t("layerSourceExternal")}</Option>
+            </Select>, `${kind}-source`)
+
+        if (source === 'map') {
+            return (
+                <>
+                    {sourceRow}
+                    {this.stackedRow(__t("layer"),
+                        <Select
+                            className="ml-control"
+                            size="sm"
+                            value={(config as any)[keys.id] || ''}
+                            onChange={kind === 'physical' ? this.onLayerChange : this.onOwnerLayerChange}
+                            aria-label={layerLabel}
+                        >
+                            <Option value="">{__t("uiSelectALayer")}</Option>
+                            {availableLayers.map(layer => (
+                                <Option key={layer.id} value={layer.id}>{layer.title}</Option>
+                            ))}
+                        </Select>, `${kind}-map-layer`)}
+
+                    {kind === 'physical' && availableLayers.length === 0 && !layerLoadError && (
+                        <>
+                            {this.descRow(__t("noLayersLoadedYet"))}
+                            <SettingRow flush>
+                                <Button className="ml-control" size="sm" type="primary" onClick={() => this.loadLayersFromMap()}>
+                                    {__t("uiLoadLayers")}
+                                </Button>
+                            </SettingRow>
+                        </>
+                    )}
+                </>
+            )
+        }
+
+        const Picker = this.state.DataSourceSelector
+        const rawUrl: string = (config as any)[keys.url] || ''
+        const url = normalizeLayerUrl(rawUrl)
+        const info = url ? this.state.externalInfo[url] : undefined
+        const picked = (config as any)[keys.dataSource]
+        const pickedPlain = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
+        const problem = rawUrl && !url ? __t("layerSourceUrlInvalid")
+            : !rawUrl && pickedPlain?.dataSourceId ? __t("layerSourceNoUrl")
+                : info?.status === 'error' ? info.message : ''
+
+        return (
+            <>
+                {sourceRow}
+                {this.descRow(__t("layerSourceExternalHelp"), `${kind}-external-help`)}
+
+                {this.stackedRow(__t("layerSourceData"),
+                    Picker
+                        ? <Picker
+                            types={Immutable([DataSourceTypes?.FeatureLayer || 'FEATURE_LAYER'])}
+                            useDataSources={Immutable(pickedPlain?.dataSourceId ? [pickedPlain] : [])}
+                            mustUseDataSource
+                            onChange={(list: any) => { this.onExternalDataSourceChange(kind, list) }}
+                            widgetId={this.props.id}
+                            isMultiple={false}
+                            closeDataSourceListOnChange
+                        />
+                        : <p className="ml-desc">{__t("layerSourceLoadingPicker")}</p>,
+                    `${kind}-external-data`)}
+
+                {this.stackedRow(__t("layerSourceUrl"),
+                    <TextInput
+                        className="ml-control"
+                        size="sm"
+                        placeholder="https://.../FeatureServer/0"
+                        value={rawUrl}
+                        onChange={(evt: any) => this.onExternalUrlChange(kind, evt.target.value)}
+                        aria-label={`${layerLabel}: ${__t("layerSourceUrl")}`}
+                    />, `${kind}-external-url`)}
+
+                {problem && (
+                    <SettingRow flush>
+                        <Alert className="ml-alert" type="warning" withIcon text={problem} />
+                    </SettingRow>
+                )}
+                {!problem && info?.status === 'loading' && this.descRow(__t("layerSourceChecking"), `${kind}-external-checking`)}
+                {!problem && info?.status === 'ok' && this.descRow(__t("layerSourceReady", { layer: info.title }), `${kind}-external-ready`)}
+            </>
+        )
+    }
+
     /** Shared renderer for physical and owner field mapping sections. */
     private renderFieldMapping = (
         kind: 'physical' | 'owner',
@@ -821,8 +1119,8 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 {Object.keys(mappings)
                     .filter(key => key !== 'name' && key !== 'nameCustomText' && key !== 'useCustomName' && key !== 'recordId')
                     .map(key => this.stackedRow(
-                        Setting.FIELD_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1),
-                        this.fieldSelect(mappings[key], fields, (v) => onMap(key, v), `${key} field`),
+                        this.fieldLabel(key),
+                        this.fieldSelect(mappings[key], fields, (v) => onMap(key, v), __t('fieldSelectAria', { label: this.fieldLabel(key) })),
                         `${kind}-${key}`
                     ))}
 
@@ -837,11 +1135,9 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
     render() {
     __setIntl((this.props as any).intl)
     __i18nIntl = (this.props as any).intl
-        const { config, availableLayers, availableFields, ownerAvailableFields, isLoadingLayers, layerLoadError } = this.state
+        const { config, availableLayers, isLoadingLayers, layerLoadError } = this.state
         const {
             useMapWidgetIds = [],
-            selectedLayerId = '',
-            ownerLayerId = '',
             selectionLayerId = '',
             enableGeometrySelection = false,
             selectionMethod = 'click'
@@ -849,6 +1145,12 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
 
         const physicalEnabled = config.enabledAddressTypes?.physical !== false
         const ownerEnabled = config.enabledAddressTypes?.owner === true
+
+        // A layer key is a map layer id, or a service URL for a layer that is not in the map
+        const physicalKey = layerKey(config, 'physical')
+        const ownerKey = layerKey(config, 'owner')
+        const physicalFieldList = this.fieldsFor('physical')
+        const ownerFieldList = this.fieldsFor('owner')
 
         // Handle both regular array and ImmutableArray for useMapWidgetIds
         const mapWidgetIdsArray = Array.isArray(useMapWidgetIds) ? useMapWidgetIds :
@@ -946,33 +1248,10 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                             <SettingSection title={__t("uiPhysicalAddress")}>
                                 {this.descRow(__t("layerContainingPhysicalMailingAddressData"))}
 
-                                {this.stackedRow(__t("layer"),
-                                    <Select
-                                        className="ml-control"
-                                        size="sm"
-                                        value={selectedLayerId}
-                                        onChange={this.onLayerChange}
-                                        aria-label={__t("uiPhysicalAddressLayer")}
-                                    >
-                                        <Option value="">{__t("uiSelectALayer")}</Option>
-                                        {availableLayers.map(layer => (
-                                            <Option key={layer.id} value={layer.id}>{layer.title}</Option>
-                                        ))}
-                                    </Select>)}
+                                {this.renderLayerPicker('physical')}
 
-                                {availableLayers.length === 0 && !layerLoadError && (
-                                    <>
-                                        {this.descRow(__t("noLayersLoadedYet"))}
-                                        <SettingRow flush>
-                                            <Button className="ml-control" size="sm" type="primary" onClick={() => this.loadLayersFromMap()}>
-                                                {__t("uiLoadLayers")}
-                                            </Button>
-                                        </SettingRow>
-                                    </>
-                                )}
-
-                                {selectedLayerId && availableFields.length > 0 &&
-                                    this.renderFieldMapping('physical', selectedFields, availableFields, this.onPhysicalFieldMapping)}
+                                {physicalKey && physicalFieldList.length > 0 &&
+                                    this.renderFieldMapping('physical', selectedFields, physicalFieldList, this.onPhysicalFieldMapping)}
                             </SettingSection>
                         )}
 
@@ -981,27 +1260,15 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                             <SettingSection title={__t("uiOwnerAddress")}>
                                 {this.descRow(__t("layerContainingPropertyOwnerAddressData"))}
 
-                                {this.stackedRow(__t("layer"),
-                                    <Select
-                                        className="ml-control"
-                                        size="sm"
-                                        value={ownerLayerId}
-                                        onChange={this.onOwnerLayerChange}
-                                        aria-label={__t("uiOwnerAddressLayer")}
-                                    >
-                                        <Option value="">{__t("uiSelectALayer")}</Option>
-                                        {availableLayers.map(layer => (
-                                            <Option key={layer.id} value={layer.id}>{layer.title}</Option>
-                                        ))}
-                                    </Select>)}
+                                {this.renderLayerPicker('owner')}
 
-                                {ownerLayerId && ownerAvailableFields.length > 0 &&
-                                    this.renderFieldMapping('owner', ownerFields, ownerAvailableFields, this.onOwnerFieldMapping)}
+                                {ownerKey && ownerFieldList.length > 0 &&
+                                    this.renderFieldMapping('owner', ownerFields, ownerFieldList, this.onOwnerFieldMapping)}
                             </SettingSection>
                         )}
 
                         {/* Selection */}
-                        {(selectedLayerId || ownerLayerId) && (
+                        {(physicalKey || ownerKey) && (
                             <SettingSection title={__t("uiSelection")}>
                                 <SettingRow tag="label" label={__t("uiGeometrySelection")}>
                                     <Switch
@@ -1061,7 +1328,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                             </SettingSection>
                         )}
 
-                        <ParcelSearchSettings config={config} layers={availableLayers} onChange={this.updateConfig} t={__t} />
+                        <ParcelSearchSettings config={config} layers={availableLayers} external={this.state.externalInfo} onChange={this.updateConfig} t={__t} />
 
                         {/* Output defaults */}
                         <SettingSection title={__t("uiOutputDefaults")}>
@@ -1154,7 +1421,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                                         disabled={!this.props.config.geocodeUrl || this.state.geocodeTestStatus === 'testing'}
                                         onClick={this.testGeocodeUrl}
                                     >
-                                        {this.state.geocodeTestStatus === 'testing' ? 'Testing...' : __t("test")}
+                                        {this.state.geocodeTestStatus === 'testing' ? __t('geocodeTesting') : __t("test")}
                                     </Button>
                                     {this.state.geocodeTestStatus !== 'idle' && (
                                         <span className={
@@ -1191,7 +1458,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                                 <SettingRow flush>
                                     <Alert
                                         className="ml-alert"
-                                        type={this.state.importExportStatus.indexOf('failed') > -1 ? 'error' : 'success'}
+                                        type={this.state.importExportFailed ? 'error' : 'success'}
                                         withIcon
                                         text={this.state.importExportStatus}
                                     />

@@ -15,6 +15,8 @@ interface Props {
     addressType?: string
     view: any
     layerId: string
+    /** The parcel layer when it is not in the map. Empty means look layerId up in the map. */
+    layer?: any
     fieldName: string
     /** Developer-set label for the search box; empty falls back to "{field} value". */
     fieldLabel?: string
@@ -32,6 +34,7 @@ export default function ParcelSearch(props: Props) {
     const { view, layerId, fieldName, t } = props
     const searchLabel = (props.fieldLabel || '').trim() || t('parcelSearchValue', { field: fieldName })
     const tokens = useTokens()
+    const getLayer = () => props.layer || view?.map.findLayerById(layerId)
     const [value, setValue] = React.useState('')
     const [matches, setMatches] = React.useState<any[]>([])
     const [chosen, setChosen] = React.useState('')
@@ -122,7 +125,7 @@ export default function ParcelSearch(props: Props) {
             queue = queue.then(async () => {
                 if (!isCurrent()) return
                 try {
-                    const layer = view.map.findLayerById(layerId)
+                    const layer = getLayer()
                     await layer.load()
                     if (!isCurrent()) return
                     if (layer.geometryType !== 'polygon') throw new Error('parcelSearchConfiguration')
@@ -150,7 +153,7 @@ export default function ParcelSearch(props: Props) {
             view.popupEnabled = oldPopups
             setPendingPicks(0); props.onPickingChange(false)
         }
-    }, [picking, props.active, view, layerId, fieldName])
+    }, [picking, props.active, view, layerId, props.layer, fieldName])
 
     const choose = async (id: string, rows = matches) => {
         const generation = ++request.current
@@ -159,7 +162,7 @@ export default function ParcelSearch(props: Props) {
         if (!match) return
         setBusy(true)
         try {
-            const geometry = await queryParcelGeometry(view.map.findLayerById(layerId), match.objectId, view.spatialReference)
+            const geometry = await queryParcelGeometry(getLayer(), match.objectId, view.spatialReference)
             if (generation !== request.current) return
             addParcel({ ...match, geometry }); await zoomToParcels()
         } catch (error) {
@@ -170,7 +173,7 @@ export default function ParcelSearch(props: Props) {
         const id = ++request.current
         setBusy(true); setMessage(''); setMatches([]); setChosen('')
         try {
-            const layer = view?.map.findLayerById(layerId)
+            const layer = getLayer()
             if (!layer || layer.type !== 'feature') throw new Error('parcelSearchConfiguration')
             await layer.load()
             if (layer.geometryType !== 'polygon') throw new Error('parcelSearchConfiguration')

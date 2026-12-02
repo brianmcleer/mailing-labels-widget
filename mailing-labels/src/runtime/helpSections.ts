@@ -18,6 +18,8 @@ export interface HelpFeatures {
   reviewList?: boolean
   /** Both Physical and Owner address types are offered (the Owner/Physical switch shows). */
   ownerAddresses: boolean
+  /** An address layer is read from outside the map, so it can fail to load on its own. */
+  outsideLayer?: boolean
 }
 
 type T = (id: string, values?: Record<string, string>) => string
@@ -103,6 +105,7 @@ export function buildHelpSections (t: T, f: HelpFeatures): HelpSection[] {
       t('helpTrouble1'),
       t('helpTrouble2'),
       ...when(f.addressSearch, 'helpTroubleSearch'),
+      ...when(f.outsideLayer === true, 'helpTroubleLayer'),
       t('helpTroubleContact')
     ]
   })

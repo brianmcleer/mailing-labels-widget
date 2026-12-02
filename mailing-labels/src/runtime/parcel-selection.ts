@@ -1,3 +1,5 @@
+import { layerKey } from './layer-source'
+
 export interface SelectedParcel {
     id: string
     objectId: number | string
@@ -6,11 +8,12 @@ export interface SelectedParcel {
 }
 
 /** The configured address layer that holds the parcel polygons (parcelSearchLayer, default owner),
- *  falling back to the other address layer when the chosen one is not set. */
+ *  falling back to the other address layer when the chosen one is not set.
+ *  Returns a layer key: a map layer id, or 'url:' + service URL for a layer that is not in the map. */
 export function inheritedParcelLayerId(config: any): string {
-    return config?.parcelSearchLayer === 'physical'
-        ? config?.selectedLayerId || config?.ownerLayerId || ''
-        : config?.ownerLayerId || config?.selectedLayerId || ''
+    const physical = layerKey(config, 'physical')
+    const owner = layerKey(config, 'owner')
+    return config?.parcelSearchLayer === 'physical' ? physical || owner : owner || physical
 }
 
 /** Fetch full boundaries in the map's spatial reference, never display-generalized geometry. */

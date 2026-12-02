@@ -3,14 +3,25 @@ import { Select, Option, Switch, TextInput } from 'jimu-ui'
 import { SettingSection, SettingRow } from 'jimu-ui/advanced/setting-components'
 import { isParcelSearchField } from '../runtime/parcel-query'
 import { inheritedParcelLayerId } from '../runtime/parcel-selection'
+import { isExternalKey, urlOfKey } from '../runtime/layer-source'
 
-export default function ParcelSearchSettings({ config, layers, onChange, t }: any) {
+export default function ParcelSearchSettings({ config, layers, external, onChange, t }: any) {
     const [fields, setFields] = React.useState<any[]>([])
     const [error, setError] = React.useState(false)
     const layerId = inheritedParcelLayerId(config)
+    // A layer that is not in the map is described by the settings panel from its service URL.
+    const outside = isExternalKey(layerId)
+    const info = outside ? external?.[urlOfKey(layerId)] : undefined
+    const layerTitle = outside ? info?.title || urlOfKey(layerId) : layers.find((item: any) => item.id === layerId)?.title
     React.useEffect(() => {
         let current = true
         setFields([]); setError(false)
+        if (outside) {
+            if (!info || info.status === 'loading') return
+            if (info.status !== 'ok' || info.geometryType !== 'polygon') { setError(true); return }
+            setFields(info.fields.filter(isParcelSearchField))
+            return
+        }
         const layer = layers.find((item: any) => item.id === layerId)?.layer
         if (layer) {
             layer.load().then(() => {
@@ -20,7 +31,7 @@ export default function ParcelSearchSettings({ config, layers, onChange, t }: an
             }).catch(() => { if (current) setError(true) })
         } else if (layerId) setError(true)
         return () => { current = false }
-    }, [layers, layerId])
+    }, [layers, layerId, info])
     return <SettingSection title={t('parcelSelectionSettingsTitle')}>
         <SettingRow tag="label" label={t('parcelSelectionEnable')}>
             <Switch checked={config.enableParcelSearch === true} aria-label={t('parcelSelectionEnable')}
@@ -35,7 +46,7 @@ export default function ParcelSearchSettings({ config, layers, onChange, t }: an
                     <Option value="physical">{t('parcelLayerPhysical')}</Option>
                 </Select>
             </SettingRow>
-            <SettingRow><p className="ml-desc">{t('parcelInheritedLayer', { layer: layers.find((item: any) => item.id === layerId)?.title || t('uiNone') })}</p></SettingRow>
+            <SettingRow><p className="ml-desc">{t('parcelInheritedLayer', { layer: layerTitle || t('uiNone') })}</p></SettingRow>
             <SettingRow flow="wrap" label={t('parcelSearchField')}>
                 <Select size="sm" className="ml-control" value={config.parcelSearchField || ''} aria-label={t('parcelSearchField')}
                     onChange={(event: any) => onChange({ parcelSearchField: event.target.value })}>

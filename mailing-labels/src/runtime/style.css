@@ -1,7 +1,9 @@
 ﻿/* ================================================================
-   Mailing Labels Widget – Runtime Styles
-   WCAG 2.1 AA Compliant
-   Enhancement layer only – layout is inline in widget.tsx
+   Mailing Labels Widget - Runtime Styles
+   Enhancement layer only. Layout is inline in widget.tsx and every
+   control is a jimu-ui or Calcite component, which brings its own
+   theme-aware look. Colors here come from the Experience theme
+   variables, never from fixed values (WIDGETHANDOFF 11.2).
    ================================================================ */
 
 /* ----------------------------------------
@@ -20,55 +22,14 @@
 }
 
 /* ----------------------------------------
-   Focus Indicators (WCAG 2.4.7)
+   Focus ring for the few plain elements (the help link,
+   the address suggestions). Keyboard focus only (WCAG 2.4.7).
    ---------------------------------------- */
-.widget-mailing-labels *:focus {
-    outline: 2px solid #005fcc;
-    outline-offset: 2px;
-}
-
-    .widget-mailing-labels *:focus:not(:focus-visible) {
-        outline: none;
-    }
-
-.widget-mailing-labels *:focus-visible {
-    outline: 2px solid #005fcc;
-    outline-offset: 2px;
-}
-
 .widget-mailing-labels button:focus-visible,
-.widget-mailing-labels [role="button"]:focus-visible {
-    outline: 3px solid #005fcc;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(0, 95, 204, 0.25);
-}
-
-/* Radio & checkbox focus */
-.widget-mailing-labels input[type="radio"]:focus-visible,
-.widget-mailing-labels input[type="checkbox"]:focus-visible {
-    outline: 2px solid #005fcc;
+.widget-mailing-labels [role="option"]:focus-visible {
+    outline: 2px solid var(--sys-color-primary-main, Highlight);
     outline-offset: 2px;
 }
-
-/* Select & input focus */
-.widget-mailing-labels input:focus,
-.widget-mailing-labels select:focus,
-.widget-mailing-labels textarea:focus {
-    border-color: #005fcc;
-    box-shadow: 0 0 0 3px rgba(0, 95, 204, 0.25);
-    outline: none;
-}
-
-/* ----------------------------------------
-   Fieldset reset for ExB context
-   ---------------------------------------- */
-.widget-mailing-labels fieldset {
-    margin: 0;
-}
-
-    .widget-mailing-labels fieldset legend {
-        padding: 0;
-    }
 
 /* ----------------------------------------
    Toolbar focus z-index (WCAG 4.1.2)
@@ -80,15 +41,8 @@
 /* ----------------------------------------
    Disabled state (WCAG 1.4.1 - not relying on color alone)
    ---------------------------------------- */
-.widget-mailing-labels button:disabled,
-.widget-mailing-labels [role="button"]:disabled {
+.widget-mailing-labels button:disabled {
     cursor: not-allowed;
-}
-
-.widget-mailing-labels input:disabled,
-.widget-mailing-labels select:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
 }
 
 /* ----------------------------------------
@@ -112,32 +66,19 @@
         border: 2px solid CanvasText;
     }
 
-        .widget-mailing-labels input,
-        .widget-mailing-labels select {
-            border: 2px solid CanvasText;
-        }
+    .widget-mailing-labels button {
+        border: 2px solid ButtonText;
+    }
 
-        .widget-mailing-labels button,
-        .widget-mailing-labels [role="button"] {
-            border: 2px solid ButtonText;
-        }
+    .widget-mailing-labels button:disabled {
+        border-color: GrayText;
+        color: GrayText;
+    }
 
-            .widget-mailing-labels button:disabled,
-            .widget-mailing-labels [role="button"]:disabled {
-                border-color: GrayText;
-                color: GrayText;
-            }
-
-        .widget-mailing-labels input:disabled,
-        .widget-mailing-labels select:disabled {
-            border-color: GrayText;
-            color: GrayText;
-        }
-
-        .widget-mailing-labels *:focus-visible {
-            outline: 3px solid Highlight !important;
-            outline-offset: 2px;
-        }
+    .widget-mailing-labels *:focus-visible {
+        outline: 3px solid Highlight !important;
+        outline-offset: 2px;
+    }
 }
 
 /* ----------------------------------------
@@ -149,39 +90,9 @@
         background: transparent;
     }
 
-    [role="toolbar"],
-    [role="status"],
-    [role="alert"],
-    [role="alertdialog"] {
+    .widget-mailing-labels [role="toolbar"],
+    .widget-mailing-labels [role="status"],
+    .widget-mailing-labels [role="alert"] {
         display: none;
     }
-
-    .widget-mailing-labels *:focus {
-        outline: none;
-    }
-}
-
-/* ----------------------------------------
-   Loading spinner used inline in render
-   ---------------------------------------- */
-@keyframes mlspin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-/* ----------------------------------------
-   Polished input/select focus styles - the
-   focus ring above is fine for keyboards;
-   this gives a calmer effect on mouse focus
-   inside the widget cards.
-   ---------------------------------------- */
-.widget-mailing-labels input:focus,
-.widget-mailing-labels select:focus {
-    border-color: #0079c1 !important;
-    box-shadow: 0 0 0 3px rgba(0, 121, 193, 0.15);
 }

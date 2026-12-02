@@ -2,6 +2,37 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.5.0 (2026-12-02)
+
+### Added
+
+- Address layers that are not in the map, requested on Esri Community. Each address type (physical and owner) has a Layer source setting: a layer in the map, or a layer that is not in the map. For the second, pick the layer from the data added to the app or paste its REST URL (one layer, ending in a layer number such as `/FeatureServer/0`). The map stays free of extra layers.
+- Everything works the same with a layer outside the map: draw and click selection, address search, the Right Click and message action hand-offs, parcel selection, the Review list, PDF, Print and CSV. Selected features are outlined on the map with graphics, and results come back in the map's spatial reference.
+- Settings read the layer's fields, name and geometry type from the service, using the signed-in portal token when the service needs one. Field mapping and the parcel layer check work from that.
+- Exported settings files carry the layer URL. The data pick itself belongs to one app and is left out, the same as the map binding.
+- Help guide: a troubleshooting line for a layer that does not load, shown only when a layer outside the map is configured.
+
+### Changed
+
+- Runtime panel brought up to the shared widget playbook. Every control is now a jimu-ui or Calcite component: card headers, the Owner and Physical switch (two pressed-state buttons), the format, font, sort and buffer unit lists, the number boxes, the output filter checkboxes, the partial sheet grid, address search, and the Print, PDF, CSV and Clear buttons. The confirm prompt is a jimu-ui Modal and messages are a jimu-ui Alert.
+- Every color in the panel comes from the Experience theme through `useTokens()`, read by a small `ThemeScope` function component, so the widget follows the app's colors and dark themes. The draw tool icons take the button text color.
+- One polite live region now announces results. The header count is a Calcite chip.
+- The format list shows the sheet size and label count beside each Avery number.
+- All remaining English-only text goes through the translator: settings messages, field mapping labels, sample preview text, buffer units and the confirm prompt. Run the i18n kit `sync` before publishing.
+- Label format descriptions and the "no mailing data" messages no longer use em dashes.
+- `style.css` uses theme variables and no longer styles plain inputs, since none are left.
+
+### Fixed
+
+- The "Searching" spinner in address search did not turn. It is now a Calcite loader.
+- The settings panel decided whether an import or export had failed by looking for the English word "failed" in the message, which broke in other languages.
+
+## 1.4.0 (2026-11-25)
+
+- Add a "Select at location" message action. Other widgets (Search, Map, an assistant) can hand a place to Mailing Labels from their Action tab, on the "Location changes" or "Record selection changes" trigger. The place is selected the same way a Right Click hand-off is.
+- A sender can include a distance in feet with the location; it is applied as the buffer for that selection. Without one, the buffer already set in the widget is kept.
+- No change to the widget itself: the action writes the same `actionPoint` payload the widget already reads.
+
 ## 1.3.0 (2026-11-10)
 
 - Add a Review list above the preview, requested on Esri Community. It shows every selected record with its ID, name and address. Remove leaves a record out of PDF, Print and CSV export; Restore and Restore all put records back. A filter box appears for lists longer than eight records, and very long lists show the first 300 matches.

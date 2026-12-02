@@ -1,14 +1,11 @@
 import { React, AllWidgetProps, css, jsx, appActions } from 'jimu-core'
 import { SELECTION_ORDER, showParcelSelection } from './layout'
 import { inheritedParcelLayerId } from './parcel-selection'
+import { layerKey, isExternalKey, urlOfKey } from './layer-source'
 import ParcelSearch from './components/ParcelSearch'
 import ReviewList, { ReviewRow } from './components/ReviewList'
 import { JimuMapViewComponent, JimuMapView } from 'jimu-arcgis'
-import { Button, Alert } from 'jimu-ui'
-import { SettingOutlined } from 'jimu-icons/outlined/application/setting'
-import { MapOutlined } from 'jimu-icons/outlined/gis/map'
-import { TrashOutlined } from 'jimu-icons/outlined/editor/trash'
-import { ClearOutlined } from 'jimu-icons/outlined/editor/clear'
+import { Button, Alert, TextInput, Select, Option, Checkbox, Modal, ModalHeader, ModalBody, ModalFooter } from 'jimu-ui'
 
 // Import config types - simplified, no complex owner address config
 import { Config, LabelFormat, FieldMappings, LABEL_FORMATS, SortOption } from '../config'
@@ -16,7 +13,9 @@ import { Config, LabelFormat, FieldMappings, LABEL_FORMATS, SortOption } from '.
 // In-widget help guide (shared pattern; see WIDGETHANDOFF Section 10)
 import HelpPopup from './components/HelpPopup'
 import { buildHelpSections, HelpFeatures } from './helpSections'
-import { CalciteIcon } from 'calcite-components'
+import { CalciteIcon, CalciteChip, CalciteLoader } from 'calcite-components'
+import ThemeScope from './components/ThemeScope'
+import type { Tokens } from './theme'
 import defaultMessages from './translations/default'
 import { beacon } from '../shared/beacon'
 import type { BeaconHandle } from '../shared/beacon'
@@ -26,6 +25,8 @@ import type { BeaconHandle } from '../shared/beacon'
 import Graphic from 'esri/Graphic'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import GraphicsLayer from 'esri/layers/GraphicsLayer'
+// @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
+import FeatureLayer from 'esri/layers/FeatureLayer'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import geometryEngine from 'esri/geometry/geometryEngine'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
@@ -56,7 +57,6 @@ import PolygonIcon from './assets/polygon.svg';
 import RectangleIcon from './assets/rectangle.svg';
 import CircleIcon from './assets/circle.svg';
 import MultipointIcon from './assets/multipoint.svg';
-import TrashIcon from './assets/trash.svg';
 
 // jsPDF is declared in package.json; EB 1.21 installs widget dependencies during the client-level 'pnpm ci'.
 import jsPDF from 'jspdf';
@@ -352,7 +352,6 @@ interface State {
     collapsedSections: { [k: string]: boolean }
     // Custom Format dropdown open/closed state (HTML select can't show short text
     // closed and long text open, so we render our own).
-    formatDropdownOpen: boolean
     // In-widget help guide
     helpOpen: boolean
     helpHintDismissed: boolean
@@ -379,6 +378,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     ) => void
 
     private parcelSearchRevision = 0;
+
+    /** Address layers that are not in the map, by service URL. Created once and reused. */
+    private externalLayers: { [url: string]: any } = {};
+    /** Bumped on every layer lookup so a slow load cannot overwrite a newer choice. */
+    private layerResolveToken = 0;
 
     private beacon: BeaconHandle | null = null
 
@@ -498,7 +502,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // is open and toggles independently, so select, configure and export all stay
             // visible at once instead of a one-card-at-a-time accordion.
             collapsedSections: { 'start-position': true },
-            formatDropdownOpen: false,
             helpOpen: false,
             helpHintDismissed: hintDismissed,
             excludedKeys: {},
@@ -577,9 +580,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         // Check if layer configuration changed
-        if ((prevProps.config?.selectedLayerId !== this.props.config?.selectedLayerId ||
-            prevProps.config?.ownerLayerId !== this.props.config?.ownerLayerId) && this.state.mapView) {
+        if ((layerKey(prevProps.config, 'physical') !== layerKey(this.props.config, 'physical') ||
+            layerKey(prevProps.config, 'owner') !== layerKey(this.props.config, 'owner')) && this.state.mapView) {
             this.findSelectedLayer(this.state.mapView)
+            // A layer outside the map is highlighted with graphics, so it needs the graphics layer.
+            if (!this.state.graphicsLayer && this.usesOutsideLayer()) this.setupGraphicsLayer(this.state.mapView)
         }
 
         // Check if address type configuration changed
@@ -634,6 +639,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
     componentWillUnmount() {
         this.parcelSearchRevision++;
+        this.layerResolveToken++;
         document.removeEventListener('keydown', this.handleKeyDown)
         window.removeEventListener('drawWidget:mailingLabels', this.handleExternalGeometry as EventListener);
         this.clearDrawingHandlers()
@@ -668,6 +674,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (this.sketchLayer && this.state.mapView?.view?.map) {
             this.state.mapView.view.map.remove(this.sketchLayer)
         }
+
+        // Layers this widget created from a URL were never in the map, so nothing else owns them.
+        Object.keys(this.externalLayers).forEach(url => {
+            try { this.externalLayers[url]?.destroy?.() } catch (error) { /* already destroyed */ }
+        });
+        this.externalLayers = {};
     }
 
     handleWidgetClose = () => {
@@ -962,6 +974,18 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             return;
         }
 
+        // A layer that is not in the map has no layer view, so draw the highlight as graphics.
+        // Query results name the layer they came from; that also covers a mix where one
+        // address type is in the map and the other is not.
+        const sourceLayer = features[0]?.layer;
+        const outsideLayer = this.isOutsideMap(sourceLayer) ? sourceLayer : (this.isOutsideMap(layer) ? layer : null);
+        if (outsideLayer) {
+            this.clearAllHighlights();
+            this.setState({ highlightHandles: [], selectedFeatures: features });
+            this.addFallbackHighlightGraphics(features, outsideLayer);
+            return;
+        }
+
         try {
             this.clearAllHighlights();
 
@@ -1243,12 +1267,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             const { point: pointData, applyBuffer, bufferDistance: payloadBufferDistance, bufferUnit: payloadBufferUnit, timestamp } = actionData;
 
-            // Dedupe — the sender does staggered retries (200ms / 800ms / 1500ms)
+            // Dedupe: the sender does staggered retries (200ms / 800ms / 1500ms)
             // to handle the case where the widget hasn't fully mounted yet.
             if (typeof timestamp !== 'number' || timestamp === this.lastActionPointTimestamp) return;
 
             // If the map view isn't ready yet, defer. The sender's retry pulses
-            // will normally rescue us — but we also stash a one-shot timer just
+            // will normally rescue us: but we also stash a one-shot timer just
             // in case this is the last retry and the map is mid-init.
             if (!this.state.mapView?.view) {
                 window.setTimeout(() => this.processRightClickAction(), 400);
@@ -1259,7 +1283,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             // Rebuild the ArcGIS Point from the serialized payload. The Right-Click
             // widget captures mapPoint directly off the map view, so the SR is
-            // already in the map's SR — no projection needed.
+            // already in the map's SR: no projection needed.
             const actionPoint = new Point({
                 x: pointData.x,
                 y: pointData.y,
@@ -1280,7 +1304,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 nextBufferDistance = 0;
             } else if (applyBuffer === true) {
                 // The sender supplies the typed distance + unit. Validate
-                // defensively — if anything looks off, fall back to the
+                // defensively: if anything looks off, fall back to the
                 // widget's current values rather than crashing the selection.
                 if (typeof payloadBufferDistance === 'number' && isFinite(payloadBufferDistance) && payloadBufferDistance > 0) {
                     nextBufferDistance = payloadBufferDistance;
@@ -1467,7 +1491,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 return;
             }
         } else {
-            // No buffer — show the geometry as selection area
+            // No buffer: show the geometry as selection area
             if (this.sketchLayer) {
                 this.sketchLayer.add(new Graphic({
                     geometry: geometry,
@@ -1483,7 +1507,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         // Query features
         try {
-            const query = layer.createQuery();
+            const query = this.createLayerQuery(layer);
             query.geometry = bufferedGeometry;
             query.spatialRelationship = 'intersects';
             query.returnGeometry = true;
@@ -1649,7 +1673,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 }
 
                 try {
-                    const query = layer.createQuery();
+                    const query = this.createLayerQuery(layer);
                     query.geometry = bufferedGeometry;
                     query.spatialRelationship = 'intersects';
                     query.returnGeometry = true;
@@ -1698,44 +1722,92 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
     }
 
+    /** True when either address layer is configured as a layer that is not in the map. */
+    private usesOutsideLayer = (): boolean =>
+        isExternalKey(layerKey(this.props.config, 'physical')) || isExternalKey(layerKey(this.props.config, 'owner'));
+
+    /** True for a layer this widget created from a URL (it is not in the map). */
+    private isOutsideMap = (layer: any): boolean => {
+        if (!layer) return false;
+        return Object.keys(this.externalLayers).some(url => this.externalLayers[url] === layer);
+    }
+
+    /** New query for a layer. A layer outside the map has no layer view, so ask the
+     *  service for geometry in the map's spatial reference. */
+    private createLayerQuery = (layer: any): any => {
+        const query = layer.createQuery();
+        const spatialReference = this.state.mapView?.view?.spatialReference;
+        if (spatialReference && !query.outSpatialReference && this.isOutsideMap(layer)) {
+            query.outSpatialReference = spatialReference;
+        }
+        return query;
+    }
+
+    /** Load (once) the feature layer behind a URL. Resolves to null when it cannot be loaded. */
+    private loadExternalLayer = async (url: string): Promise<any> => {
+        let layer = this.externalLayers[url];
+        if (!layer) {
+            layer = new FeatureLayer({ url, outFields: ['*'], listMode: 'hide' });
+            this.externalLayers[url] = layer;
+        }
+        try {
+            await layer.load();
+            return layer;
+        } catch (error) {
+            if (this.externalLayers[url] === layer) delete this.externalLayers[url];
+            return null;
+        }
+    }
+
+    /** The layer behind a layer key, or null. Only returns layers that are ready to query. */
+    private layerForKey = (key: string): any => {
+        if (!key) return null;
+        if (isExternalKey(key)) {
+            const layer = this.externalLayers[urlOfKey(key)];
+            return layer?.loaded ? layer : null;
+        }
+        return this.state.mapView?.view?.map?.findLayerById(key) || null;
+    }
+
     findSelectedLayer = (jimuMapView: JimuMapView) => {
-        const { selectedLayerId, ownerLayerId } = this.props.config || {}
+        const view = jimuMapView?.view
+        if (!view) return
 
-
-        // Find physical address layer
-        if (selectedLayerId && jimuMapView.view) {
-            const physicalLayer = jimuMapView.view.map.findLayerById(selectedLayerId)
-            if (physicalLayer) {
-                this.setState({ selectedLayer: physicalLayer })
-            } else {
-            }
-        }
-
-        // Find owner address layer
-        if (ownerLayerId && jimuMapView.view) {
-            const ownerLayer = jimuMapView.view.map.findLayerById(ownerLayerId)
-            if (ownerLayer) {
-                this.setState({ ownerLayer: ownerLayer })
-            } else {
-            }
-        }
-
+        const physicalKey = layerKey(this.props.config, 'physical')
         // If no specific owner layer is set, use the same layer for both
-        if (!ownerLayerId && selectedLayerId) {
-            const sharedLayer = jimuMapView.view.map.findLayerById(selectedLayerId)
-            if (sharedLayer) {
-                this.setState({
-                    selectedLayer: sharedLayer,
-                    ownerLayer: sharedLayer
-                })
-            }
+        const ownerKey = layerKey(this.props.config, 'owner') || physicalKey
+        const token = ++this.layerResolveToken
+
+        // undefined means "a layer outside the map that still has to load"
+        const immediate = (key: string): any => {
+            if (!key) return null
+            if (!isExternalKey(key)) return view.map.findLayerById(key) || null
+            const cached = this.externalLayers[urlOfKey(key)]
+            return cached?.loaded ? cached : undefined
         }
+
+        const physical = immediate(physicalKey)
+        const owner = immediate(ownerKey)
+        this.setState({ selectedLayer: physical || null, ownerLayer: owner || null })
+        if (physical !== undefined && owner !== undefined) return
+
+        const resolve = (key: string, value: any): Promise<any> =>
+            value !== undefined ? Promise.resolve(value) : this.loadExternalLayer(urlOfKey(key))
+
+        Promise.all([resolve(physicalKey, physical), resolve(ownerKey, owner)]).then(([selectedLayer, ownerLayer]) => {
+            if (token !== this.layerResolveToken) return
+            this.setState({ selectedLayer, ownerLayer })
+            if ((physical === undefined && !selectedLayer) || (owner === undefined && !ownerLayer)) {
+                this.showMessage('error', __t('layerSourceLoadFailed'))
+            }
+        })
     }
 
     setupGraphicsLayer = (jimuMapView: JimuMapView) => {
         const { enableGeometrySelection } = this.props.config || {}
 
-        if (!enableGeometrySelection) {
+        // Layers outside the map are highlighted with graphics even when drawing is off.
+        if (!enableGeometrySelection && !this.usesOutsideLayer()) {
             return
         }
 
@@ -1749,7 +1821,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             this.setState({ graphicsLayer })
 
             const { selectionMethod } = this.props.config || {}
-            if (selectionMethod === 'click' || selectionMethod === 'both') {
+            if (enableGeometrySelection && (selectionMethod === 'click' || selectionMethod === 'both')) {
                 jimuMapView.view.on('click', (event: ViewClickEvent) => {
                     if (this.state.isPickingParcels) return;
                     if (this.state.widgetOpen) {
@@ -2167,6 +2239,10 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         if (selectionMethod === 'click' || selectionMethod === 'both') {
+            if (this.isOutsideMap(this.state.selectedLayer)) {
+                await this.selectOutsideLayerAtClick(event)
+                return
+            }
             try {
                 const response = await this.state.mapView!.view.hitTest(event)
 
@@ -2180,7 +2256,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                             const objectId = graphicHit.graphic.attributes[this.state.selectedLayer.objectIdField];
 
                             if (objectId) {
-                                const query = this.state.selectedLayer.createQuery();
+                                const query = this.createLayerQuery(this.state.selectedLayer);
                                 query.where = `${this.state.selectedLayer.objectIdField} = ${objectId}`;
                                 query.outFields = ['*'];
                                 query.returnGeometry = true;
@@ -2201,6 +2277,45 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
     }
 
+    /** Click selection for a layer that is not in the map. Nothing is drawn to hit-test,
+     *  so ask the service which feature is under the pointer (about 6 pixels of slack). */
+    private selectOutsideLayerAtClick = async (event: any) => {
+        const view = this.state.mapView?.view
+        const layer = this.state.selectedLayer
+        const point = event?.mapPoint
+        if (!view || !layer || !point) return
+
+        try {
+            const slack = (view.resolution || 0) * 6
+            const query = this.createLayerQuery(layer)
+            query.geometry = slack > 0
+                ? new Polygon({
+                    rings: [[
+                        [point.x - slack, point.y - slack],
+                        [point.x - slack, point.y + slack],
+                        [point.x + slack, point.y + slack],
+                        [point.x + slack, point.y - slack],
+                        [point.x - slack, point.y - slack]
+                    ]],
+                    spatialReference: point.spatialReference
+                })
+                : point
+            query.spatialRelationship = 'intersects'
+            query.outFields = ['*']
+            query.returnGeometry = true
+            query.num = 1
+
+            const result = await layer.queryFeatures(query)
+            const feature = result.features?.[0]
+            if (!feature?.geometry) return
+
+            await this.highlightSelectedFeatures([feature])
+            this.addSelectedGeometry(feature.geometry)
+        } catch (error) {
+            // Handle silently
+        }
+    }
+
     addSelectedGeometry = async (geometry: any) => {
         if (!geometry) {
             return
@@ -2214,7 +2329,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         try {
             // Query features for this geometry
-            const query = layer.createQuery();
+            const query = this.createLayerQuery(layer);
             query.geometry = geometry;
             query.spatialRelationship = 'intersects';
             query.returnGeometry = true;
@@ -2308,7 +2423,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                         }
                     }
 
-                    const query = this.state.selectedLayer.createQuery()
+                    const query = this.createLayerQuery(this.state.selectedLayer)
                     query.geometry = queryGeometry
                     query.spatialRelationship = 'intersects'
                     query.returnGeometry = false
@@ -2318,7 +2433,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     geometryCount = result || 0
                 } catch (queryError) {
                     try {
-                        const simpleQuery = this.state.selectedLayer.createQuery()
+                        const simpleQuery = this.createLayerQuery(this.state.selectedLayer)
                         simpleQuery.returnGeometry = false
                         simpleQuery.num = 100
 
@@ -2641,7 +2756,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }
 
             // Query the layer at this location
-            const query = layer.createQuery();
+            const query = this.createLayerQuery(layer);
             query.geometry = queryGeometry;
             query.spatialRelationship = 'intersects';
             query.returnGeometry = true;
@@ -2987,7 +3102,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         this.setState({ labelType: newLabelType });
 
         // Show a brief message to indicate the switch and clearing
-        this.showMessage('info', __t("switchedToValuePreviousSelectionCleared", { value: newLabelType === 'owner' ? 'Owner Address' : 'Physical Mailing Address' }));
+        this.showMessage('info', __t("switchedToValuePreviousSelectionCleared", { value: newLabelType === 'owner' ? __t("ownerAddress") : __t("physicalMailingAddress") }));
     }
 
     getCurrentActiveLayer = () => {
@@ -3184,7 +3299,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         try {
-            // geocodeGet (XMLHttpRequest), NOT the global fetch() — see the note in
+            // geocodeGet (XMLHttpRequest), NOT the global fetch(): see the note in
             // fetchAddressSuggestions: the host app's fetch shim corrupts absolute URLs.
             const data = await this.geocodeGet(`${baseUrl}/findAddressCandidates`, params);
             if (data?.error) {
@@ -3225,7 +3340,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             try {
                 await view.goTo({ target: point, zoom: Math.max(view.zoom ?? 0, 17) }, { duration: 600 });
             } catch (_) {
-                // Pan during the animation can reject — harmless
+                // Pan during the animation can reject: harmless
             }
 
             this.setState({
@@ -3257,7 +3372,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const { bufferDistance, bufferUnit } = this.state;
 
         // Only buffer when the user has explicitly set a distance. A "be safe"
-        // fallback (e.g. 25 ft) is too large on tight urban parcels — it spills
+        // fallback (e.g. 25 ft) is too large on tight urban parcels: it spills
         // across boundaries and pulls in neighbors. The raw point will land
         // inside exactly one parcel for normal address-on-parcel data.
         let queryGeometry: any = searched.point;
@@ -3275,7 +3390,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         try {
-            const query = layer.createQuery();
+            const query = this.createLayerQuery(layer);
             query.geometry = queryGeometry;
             // 'intersects' is the safe, broadly-supported relationship and is
             // what the multipoint click flow uses. With a raw point it returns
@@ -3380,7 +3495,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         if (this.state.selections.length === 0) {  // Changed from selectedGeometries
             this.showConfirmDialog(
-                'No selection made. Generate labels for ALL features in the layer?',
+                __t("generateForAllConfirm"),
                 () => this.executeGenerateLabels()
             )
             return
@@ -3605,7 +3720,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         while (hasMoreFeatures && allFeatures.length < maxFeatures && queryCount < 10) {
             queryCount++;
             try {
-                const query = targetLayer.createQuery();
+                const query = this.createLayerQuery(targetLayer);
                 query.outFields = ['*'];
                 query.returnGeometry = false;
                 query.start = start;
@@ -3645,7 +3760,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 if (start === 0) {
                     try {
                         this.showMessage('info', __t("tryingFallbackQueryWithoutPagination"));
-                        const simpleQuery = targetLayer.createQuery();
+                        const simpleQuery = this.createLayerQuery(targetLayer);
                         simpleQuery.outFields = ['*'];
                         simpleQuery.returnGeometry = false;
                         simpleQuery.num = maxFeatures;
@@ -4097,7 +4212,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
                 // Query features at this point/buffer
                 try {
-                    const query = layer.createQuery();
+                    const query = this.createLayerQuery(layer);
                     query.geometry = queryGeometry;
                     query.spatialRelationship = 'intersects';
                     query.returnGeometry = true;
@@ -4197,7 +4312,18 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     render() {
-    __setIntl((this.props as any).intl)
+        __setIntl((this.props as any).intl)
+        // A class cannot call the theme hook, so a small function component reads the
+        // Experience theme and hands the tokens to the body (WIDGETHANDOFF 11.2).
+        return jsx(ThemeScope, { children: (tokens: Tokens) => this.renderBody(tokens) })
+    }
+
+    /**
+     * The whole panel. Every color comes from the theme tokens (11.2) and every control
+     * is a jimu-ui or Calcite component (11.1). The only raw button is the first-run
+     * hint link, which Section 10.5 prescribes verbatim.
+     */
+    renderBody = (tokens: Tokens) => {
         const { useMapWidgetIds, selectedFields, ownerFields, enableGeometrySelection, enabledAddressTypes } = this.props.config || {};
         const mapWidgetId = useMapWidgetIds?.[0] || null;
 
@@ -4206,16 +4332,16 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const ownerEnabled = enabledAddressTypes?.owner === true;
         const showAddressTypeSelection = physicalEnabled && ownerEnabled; // Only show selection if both are enabled
 
-        // FIXED: Use the CORRECT layer based on address type (removed the swap)
-        const currentLayer = this.state.labelType === 'owner' ?
-            (this.state.ownerLayer || this.state.selectedLayer) :  // For owner address, use owner layer
-            this.state.selectedLayer; // For physical address, use physical layer
-
-        // FIXED: Use the CORRECT field configurations (removed the swap)
+        // The layer and field mapping that belong to the active address type
+        const currentLayer = this.state.labelType === 'owner'
+            ? (this.state.ownerLayer || this.state.selectedLayer)
+            : this.state.selectedLayer;
         const currentFields = this.state.labelType === 'owner' ? ownerFields : selectedFields;
+
         // Feature flags, computed once and passed down (WIDGETHANDOFF 12.7).
         const reviewListOn = this.reviewListEnabled();
-        const parcelVisible = showParcelSelection(this.props.config, this.state.labelType, inheritedParcelLayerId(this.props.config), !!currentLayer && !!this.state.mapView?.view && this.state.widgetOpen);
+        const parcelLayerKey = inheritedParcelLayerId(this.props.config);
+        const parcelVisible = showParcelSelection(this.props.config, this.state.labelType, parcelLayerKey, !!currentLayer && !!this.state.mapView?.view && this.state.widgetOpen);
 
         const labelFormatOptions = [
             { value: 'avery5160', short: __t("avery5160"), long: __t("_2130Labels") },
@@ -4238,65 +4364,61 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             { tool: 'circle', icon: CircleIcon, label: __t("circle") }
         ];
 
-        // -- Design system --------------------------------------------------------------
-        // Tokens chosen to feel modern and calm: tight type scale, soft shadows,
-        // restrained accent color, generous spacing rhythm.
-        const tokens = {
-            primary: '#0079c1',
-            primaryHover: '#005a91',
-            accent: '#1f8a4c',
-            border: '#e3e6eb',
-            borderStrong: '#c7ccd4',
-            bg: '#ffffff',
-            bgSubtle: '#f5f7fa',
-            text: '#1a2533',
-            textMuted: '#5b6470',
-            textFaint: '#8a929c',
-            danger: '#c0392b',
-            dangerBg: '#fbe9e7',
-            success: '#0a8043',
-            successBg: '#e6f4ec',
-            warning: '#9a6300',
-            warningBg: '#fdf3df',
-            info: '#0c5460',
-            infoBg: '#dff1f7',
-            fontStack: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
-            shadowSm: '0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05)',
-            shadowMd: '0 2px 6px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.05)',
-            radius: '10px',
-            radiusSm: '6px'
-        };
-
-        // Backwards-compatible names (every existing panel uses these)
+        // -- Shared styles (theme tokens only) -------------------------------------------
         const panelStyle: any = {
             marginBottom: '4px',
             padding: '5px 8px',
-            background: tokens.bg,
-            borderRadius: tokens.radius,
-            border: `1px solid ${tokens.border}`,
-            boxShadow: tokens.shadowSm
+            background: tokens.surface,
+            borderRadius: tokens.radiusLg,
+            border: `1px solid ${tokens.divider}`,
+            boxShadow: tokens.shadow
         };
         const headingStyle: any = {
             fontWeight: 600,
             fontSize: '11px',
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
-            color: tokens.textMuted,
+            color: tokens.textSecondary,
             marginBottom: '8px'
         };
-        const selectStyle: any = {
-            padding: '6px 8px',
-            fontSize: '12px',
-            borderRadius: tokens.radiusSm,
-            border: `1px solid ${tokens.borderStrong}`,
-            color: tokens.text,
-            background: '#fff',
-            fontFamily: 'inherit',
-            outline: 'none',
-            transition: 'border-color 120ms ease, box-shadow 120ms ease'
+        const smallLabelStyle: any = {
+            fontSize: '10.5px',
+            fontWeight: 600,
+            color: tokens.textSecondary,
+            letterSpacing: '0.04em',
+            textTransform: 'uppercase'
         };
+        const hiddenStyle: any = { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 };
+        const iconTextStyle: any = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' };
 
-        // Section pill — slimmer divider used between groups of cards
+        // Banner recipe from Section 11.2: tinted background, explicit text color, accent bar.
+        const bannerStyle = (accent: string, background: string): any => ({
+            padding: '8px 10px',
+            background,
+            color: tokens.text,
+            border: `1px solid ${tokens.divider}`,
+            borderLeft: `3px solid ${accent}`,
+            borderRadius: tokens.radius,
+            fontSize: '12px',
+            lineHeight: 1.4
+        });
+
+        // A bundled SVG drawn in the button's own text color, so it follows the theme
+        // and the pressed state without a second set of icon files.
+        const maskIcon = (src: string, key: string) => jsx('span', {
+            key,
+            'aria-hidden': 'true',
+            style: {
+                display: 'inline-block',
+                width: '16px',
+                height: '16px',
+                backgroundColor: 'currentColor',
+                WebkitMask: `url("${src}") center / contain no-repeat`,
+                mask: `url("${src}") center / contain no-repeat`
+            }
+        });
+
+        // Section pill: slim divider used between groups of cards
         const sectionPill = (label: string, key: string) => jsx('div', {
             key,
             role: 'separator',
@@ -4306,7 +4428,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 fontWeight: 700,
                 letterSpacing: '0.1em',
                 textTransform: 'uppercase',
-                color: tokens.textFaint,
+                color: tokens.textSecondary,
                 margin: '4px 4px 4px',
                 display: 'flex',
                 alignItems: 'center',
@@ -4316,62 +4438,46 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 jsx('span', { key: 'lbl', children: label }),
                 jsx('span', {
                     key: 'rule',
-                    style: { flex: 1, height: '1px', background: tokens.border }
+                    style: { flex: 1, height: '1px', background: tokens.divider }
                 })
             ]
         });
 
-        // Collapsible card wrapper — the card's <header> is a button that toggles
-        // visibility of `body`. Keeps the same `panelStyle` look so the rest of the
-        // widget stays consistent. Each card's `key` (also used by the partition
-        // step) doubles as its collapse-state identifier.
+        // Collapsible card wrapper: the header is a button that shows or hides `body`.
+        // Each card's `key` (also used by the partition step) is its collapse-state id.
         const collapsibleCard = (key: string, title: string, body: any[], opts?: { headingId?: string, keepMounted?: boolean }) => {
             const collapsed = !!this.state.collapsedSections[key];
             const headingId = opts?.headingId || `${key}-heading`;
             const bodyId = `${key}-body`;
-            return jsx('div', {
+            return jsx('section', {
                 key,
-                role: 'group',
                 'aria-labelledby': headingId,
                 style: panelStyle,
                 children: [
-                    jsx('button', {
+                    jsx(Button, {
                         key: 'card-toggle',
                         id: headingId,
-                        type: 'button',
+                        type: 'tertiary',
+                        size: 'sm',
                         onClick: () => this.toggleSection(key),
                         'aria-expanded': collapsed ? 'false' : 'true',
                         'aria-controls': bodyId,
                         style: {
                             ...headingStyle,
-                            // Override a couple of headingStyle bits to make it a button
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             width: '100%',
-                            background: 'transparent',
-                            border: 'none',
+                            height: 'auto',
+                            minHeight: 0,
                             padding: 0,
-                            cursor: 'pointer',
-                            fontFamily: 'inherit',
-                            // No bottom margin when collapsed — body is hidden, save the gap
+                            // No bottom margin when collapsed: the body is hidden, save the gap
                             marginBottom: collapsed ? 0 : '5px',
                             textAlign: 'left'
                         },
                         children: [
                             jsx('span', { key: 't', children: title }),
-                            jsx('span', {
-                                key: 'caret',
-                                'aria-hidden': 'true',
-                                style: {
-                                    fontSize: '10px',
-                                    color: tokens.textFaint,
-                                    transition: 'transform 120ms ease',
-                                    display: 'inline-block',
-                                    transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)'
-                                },
-                                children: '▾'
-                            })
+                            jsx(CalciteIcon, { key: 'caret', icon: collapsed ? 'chevron-right' : 'chevron-down', scale: 's', 'aria-hidden': 'true' })
                         ]
                     }),
                     // keepMounted: hide instead of unmount so a card that owns live state
@@ -4388,8 +4494,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         const children = [];
 
-        // -- Title + selection banner ----------------------------------------------------
-        // The title sits on a soft surface with the selection state at its right.
+        // -- Title + selection state -----------------------------------------------------
         const selCount = this.state.selectedFeatureCount;
         const selAreas = this.state.selections.length;
         const hasSelection = selAreas > 0 && selCount > 0;
@@ -4404,10 +4509,9 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 gap: '8px',
                 padding: '8px 12px',
                 marginBottom: '8px',
-                background: `linear-gradient(180deg, ${tokens.bgSubtle} 0%, #ffffff 100%)`,
-                border: `1px solid ${tokens.border}`,
-                borderRadius: tokens.radius,
-                fontFamily: tokens.fontStack
+                background: tokens.surface,
+                border: `1px solid ${tokens.divider}`,
+                borderRadius: tokens.radiusLg
             },
             children: [
                 jsx('div', {
@@ -4421,7 +4525,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                         }),
                         jsx('div', {
                             key: 'subtitle',
-                            style: { fontSize: '10.5px', color: tokens.textMuted, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+                            style: { fontSize: '10.5px', color: tokens.textSecondary, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
                             children: hasSelection
                                 ? __t("selCountFeatureValueReadyToExport", { selCount: selCount, value: selCount === 1 ? '' : 's' })
                                 : __t("selectFeaturesOnTheMapThen")
@@ -4432,66 +4536,36 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     key: 'header-right',
                     style: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
                     children: [
-                hasSelection ? jsx('div', {
-                    key: 'count-badge',
-                    role: 'status',
-                    'aria-live': 'polite',
-                    'aria-atomic': 'true',
-                    title: __t("selCountFeatureValueAcrossSelAreasSelection", { selCount: selCount, value: selCount === 1 ? '' : 's', selAreas: selAreas, value2: selAreas === 1 ? '' : 's' }),
-                    style: {
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '4px 8px',
-                        background: tokens.successBg,
-                        color: tokens.success,
-                        border: `1px solid ${tokens.success}33`,
-                        borderRadius: '999px',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                    },
-                    children: [
-                        jsx('span', {
-                            key: 'dot',
-                            'aria-hidden': 'true',
-                            style: { width: '5px', height: '5px', borderRadius: '50%', background: tokens.success, display: 'inline-block' }
+                        // Status chip (11.1): brand when there is a selection. Results are
+                        // announced through the single live region below, not from here.
+                        jsx(CalciteChip, {
+                            key: 'count-badge',
+                            scale: 's',
+                            kind: hasSelection ? 'brand' : 'neutral',
+                            value: hasSelection ? 'selected' : 'none',
+                            label: hasSelection ? __t("selectedCount", { count: selCount }) : __t("noSelection"),
+                            title: hasSelection
+                                ? __t("selCountFeatureValueAcrossSelAreasSelection", { selCount: selCount, value: selCount === 1 ? '' : 's', selAreas: selAreas, value2: selAreas === 1 ? '' : 's' })
+                                : undefined,
+                            children: hasSelection ? __t("selectedCount", { count: selCount }) : __t("noSelection")
                         }),
-                        jsx('span', { key: 'lbl', children: `${selCount} selected` })
-                    ]
-                }) : jsx('div', {
-                    key: 'empty-badge',
-                    style: {
-                        padding: '4px 8px',
-                        background: tokens.bgSubtle,
-                        color: tokens.textFaint,
-                        border: `1px solid ${tokens.border}`,
-                        borderRadius: '999px',
-                        fontSize: '10.5px',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                    },
-                    children: __t("noSelection")
-                }),
-                this.props.config?.showHelp !== false && jsx(Button, {
-                    key: 'help-btn',
-                    size: 'sm',
-                    type: 'tertiary',
-                    icon: true,
-                    onClick: this.openHelp,
-                    title: this.t('helpTitle'),
-                    'aria-label': this.t('helpTitle'),
-                    style: { flexShrink: 0 },
-                    children: jsx(CalciteIcon, { icon: 'question', scale: 's' })
-                })
+                        this.props.config?.showHelp !== false && jsx(Button, {
+                            key: 'help-btn',
+                            size: 'sm',
+                            type: 'tertiary',
+                            icon: true,
+                            onClick: this.openHelp,
+                            title: this.t('helpTitle'),
+                            'aria-label': this.t('helpTitle'),
+                            style: { flexShrink: 0 },
+                            children: jsx(CalciteIcon, { icon: 'question', scale: 's' })
+                        })
                     ]
                 })
             ]
         }));
 
-        // First-run help hint: a tinted banner pointing at the guide, until dismissed once.
+        // First-run help hint: markup from Section 10.5, shown until dismissed once.
         if (!this.state.helpHintDismissed && this.props.config?.showHelp !== false) {
             children.push(jsx('div', {
                 key: 'first-run-hint',
@@ -4504,7 +4578,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     gap: '10px',
                     background: tokens.infoBg,
                     color: tokens.text,
-                    border: `1px solid ${tokens.border}`,
+                    border: `1px solid ${tokens.divider}`,
                     borderLeft: `3px solid ${tokens.primary}`,
                     borderRadius: tokens.radius,
                     fontSize: '12px',
@@ -4514,7 +4588,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     jsx('span', {
                         key: 'hint-icon',
                         'aria-hidden': 'true',
-                        style: { color: tokens.primary, marginTop: '1px', display: 'flex' },
+                        style: { color: tokens.primary, marginTop: '1px' },
                         children: jsx(CalciteIcon, { icon: 'lightbulb', scale: 's' })
                     }),
                     jsx('span', {
@@ -4556,7 +4630,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 parcelSearch: parcelVisible,
                 reviewList: reviewListOn,
                 addressSearch: !!(this.props.config?.geocodeUrl && String(this.props.config.geocodeUrl).trim()),
-                ownerAddresses: showAddressTypeSelection
+                ownerAddresses: showAddressTypeSelection,
+                outsideLayer: this.usesOutsideLayer()
             };
             children.push(jsx(HelpPopup, {
                 key: 'help-popup',
@@ -4571,7 +4646,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }));
         }
 
-        // Map component (invisible — for data binding only)
+        // Map component (invisible, for data binding only)
         if (mapWidgetId) {
             children.push(jsx(JimuMapViewComponent, {
                 key: 'map',
@@ -4580,27 +4655,16 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }));
         }
 
-        // (Layer / configured-fields info panel removed — was noisy and rarely useful at runtime.)
-
-        // Output Settings — merged panel (label type, format, font, sort, output filters)
+        // Output settings: one card for format, font, sort and output filters
         {
-            // Compact label/control row helper used inside this panel
-            const labelColW = '54px';
+            // Compact label/control row helper used inside this card
             const formRow = (key: string, labelText: string, controlNode: any) => jsx('div', {
                 key,
                 style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' },
                 children: [
                     jsx('span', {
                         key: 'lbl',
-                        style: {
-                            fontSize: '10.5px',
-                            fontWeight: 600,
-                            color: tokens.textMuted,
-                            width: labelColW,
-                            flexShrink: 0,
-                            letterSpacing: '0.04em',
-                            textTransform: 'uppercase'
-                        },
+                        style: { ...smallLabelStyle, width: '54px', flexShrink: 0 },
                         children: labelText
                     }),
                     jsx('div', {
@@ -4614,63 +4678,35 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             const outputRows: any[] = [];
 
             // Address type sits in its own small card above the selection tools, because
-            // it decides which of them apply (parcel search is owner-only).
-            const addressTypeCard = (controlNode: any) => jsx('div', {
-                key: 'row-type',
-                style: { ...panelStyle, display: 'flex', alignItems: 'center', gap: '10px' },
-                children: [
-                    jsx('span', { key: 'lbl', style: { ...headingStyle, marginBottom: 0, flexShrink: 0 }, children: __t("type") }),
-                    jsx('div', { key: 'ctl', style: { flex: 1, display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }, children: controlNode })
-                ]
-            });
-
-            // Row: address type (only when both are enabled)
+            // it decides which of them apply (parcel search is owner-only). Two pressed-state
+            // buttons (11.4), only when both address types are enabled.
             if (showAddressTypeSelection) {
-                children.push(addressTypeCard(jsx('div', {
-                    key: 'type-group',
-                    role: 'radiogroup',
-                    'aria-label': __t("labelType"),
-                    style: { display: 'flex', gap: '12px', fontSize: '12px', color: tokens.text },
+                const typeButton = (kind: 'owner' | 'physical') => jsx(Button, {
+                    key: `opt-${kind}`,
+                    size: 'sm',
+                    type: this.state.labelType === kind ? 'primary' : 'default',
+                    'aria-pressed': this.state.labelType === kind ? 'true' : 'false',
+                    title: kind === 'owner' ? __t("usePropertyOwnerMailingAddresses") : __t("usePhysicalPropertyAddresses"),
+                    onClick: () => { if (this.state.labelType !== kind) this.onLabelTypeChange(kind); },
+                    children: kind === 'owner' ? __t("owner") : __t("physical")
+                });
+                children.push(jsx('div', {
+                    key: 'row-type',
+                    style: { ...panelStyle, display: 'flex', alignItems: 'center', gap: '10px' },
                     children: [
-                        jsx('label', {
-                            key: 'opt-owner',
-                            title: __t("usePropertyOwnerMailingAddresses"),
-                            style: { display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' },
-                            children: [
-                                jsx('input', {
-                                    key: 'i', type: 'radio', name: 'labelType', value: 'owner',
-                                    checked: this.state.labelType === 'owner',
-                                    onChange: (e: any) => {
-                                        if (e.target.value !== this.state.labelType) {
-                                            this.onLabelTypeChange(e.target.value as 'physical' | 'owner');
-                                        }
-                                    }
-                                }),
-                                jsx('span', { key: 't', children: __t("owner") })
-                            ]
-                        }),
-                        jsx('label', {
-                            key: 'opt-physical',
-                            title: __t("usePhysicalPropertyAddresses"),
-                            style: { display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' },
-                            children: [
-                                jsx('input', {
-                                    key: 'i', type: 'radio', name: 'labelType', value: 'physical',
-                                    checked: this.state.labelType === 'physical',
-                                    onChange: (e: any) => {
-                                        if (e.target.value !== this.state.labelType) {
-                                            this.onLabelTypeChange(e.target.value as 'physical' | 'owner');
-                                        }
-                                    }
-                                }),
-                                jsx('span', { key: 't', children: __t("physical") })
-                            ]
+                        jsx('span', { key: 'lbl', id: this.labelTypeGroupId, style: { ...headingStyle, marginBottom: 0, flexShrink: 0 }, children: __t("type") }),
+                        jsx('div', {
+                            key: 'type-group',
+                            role: 'group',
+                            'aria-label': __t("labelType"),
+                            style: { flex: 1, display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flexWrap: 'wrap' },
+                            children: [typeButton('owner'), typeButton('physical')]
                         })
                     ]
-                })));
+                }));
             }
 
-            // Row: format + font (side by side, with a small description below the format)
+            // Row: format + font, with the full description of the chosen format below
             outputRows.push(formRow('row-fmt', __t("format"), jsx('div', {
                 key: 'fmt-col',
                 style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: 0 },
@@ -4679,152 +4715,45 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                         key: 'fmt-row',
                         style: { display: 'flex', gap: '6px', flex: 1, minWidth: 0 },
                         children: [
-                            // Custom Format dropdown — shows the short Avery code in
-                            // the closed button (no chevron overrun) but renders the
-                            // full descriptions in the open panel for clarity.
                             jsx('div', {
-                                key: 'fmt-dd',
-                                style: { position: 'relative', flex: 1, minWidth: 0 },
-                                children: [
-                                    jsx('button', {
-                                        key: 'fmt-btn',
-                                        type: 'button',
-                                        id: this.labelFormatId,
-                                        'aria-haspopup': 'listbox',
-                                        'aria-expanded': this.state.formatDropdownOpen ? 'true' : 'false',
-                                        'aria-label': __t("labelFormatCurrentlyValue", { value: labelFormatOptions.find(o => o.value === this.state.labelFormat)?.short || this.state.labelFormat }),
-                                        title: currentFormatLong || __t("labelFormat"),
-                                        onClick: () => this.setState({ formatDropdownOpen: !this.state.formatDropdownOpen }),
-                                        onBlur: () => {
-                                            // Defer so a click inside the panel registers before close
-                                            window.setTimeout(() => {
-                                                if (this.state.formatDropdownOpen) {
-                                                    this.setState({ formatDropdownOpen: false });
-                                                }
-                                            }, 150);
-                                        },
-                                        onKeyDown: (e: any) => {
-                                            if (e.key === 'Escape' && this.state.formatDropdownOpen) {
-                                                e.preventDefault();
-                                                this.setState({ formatDropdownOpen: false });
-                                            }
-                                        },
-                                        style: {
-                                            ...selectStyle,
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '6px',
-                                            fontFamily: 'inherit'
-                                        },
-                                        children: [
-                                            jsx('span', {
-                                                key: 'short',
-                                                style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-                                                children: labelFormatOptions.find(o => o.value === this.state.labelFormat)?.short || this.state.labelFormat
-                                            }),
-                                            jsx('span', {
-                                                key: 'caret',
-                                                'aria-hidden': 'true',
-                                                style: { fontSize: '10px', color: tokens.textFaint, flexShrink: 0 },
-                                                children: '▾'
-                                            })
-                                        ]
-                                    }),
-                                    this.state.formatDropdownOpen ? jsx('ul', {
-                                        key: 'fmt-list',
-                                        role: 'listbox',
-                                        'aria-labelledby': this.labelFormatId,
-                                        style: {
-                                            listStyle: 'none',
-                                            margin: '4px 0 0',
-                                            padding: '4px 0',
-                                            position: 'absolute',
-                                            top: '100%',
-                                            left: 0,
-                                            right: 0,
-                                            zIndex: 6,
-                                            background: '#fff',
-                                            border: `1px solid ${tokens.border}`,
-                                            borderRadius: tokens.radiusSm,
-                                            boxShadow: tokens.shadowMd,
-                                            maxHeight: '260px',
-                                            overflowY: 'auto'
-                                        },
-                                        children: labelFormatOptions.map(o => {
-                                            const selected = o.value === this.state.labelFormat;
-                                            return jsx('li', {
-                                                key: o.value,
-                                                role: 'option',
-                                                'aria-selected': selected ? 'true' : 'false',
-                                                tabIndex: 0,
-                                                // Use onMouseDown so it fires before button onBlur
-                                                onMouseDown: (e: any) => {
-                                                    e.preventDefault();
-                                                    const spec = LABEL_FORMATS[o.value];
-                                                    const perSheet = spec ? spec.labelsPerRow * spec.rowsPerPage : 30;
-                                                    const start = Math.min(this.state.startPosition || 1, perSheet);
-                                                    this.setState({ labelFormat: o.value, startPosition: start, formatDropdownOpen: false });
-                                                },
-                                                onKeyDown: (e: any) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        const spec = LABEL_FORMATS[o.value];
-                                                        const perSheet = spec ? spec.labelsPerRow * spec.rowsPerPage : 30;
-                                                        const start = Math.min(this.state.startPosition || 1, perSheet);
-                                                        this.setState({ labelFormat: o.value, startPosition: start, formatDropdownOpen: false });
-                                                    }
-                                                },
-                                                onMouseEnter: (e: any) => { if (!selected) e.currentTarget.style.background = tokens.bgSubtle; },
-                                                onMouseLeave: (e: any) => { if (!selected) e.currentTarget.style.background = 'transparent'; },
-                                                style: {
-                                                    padding: '7px 10px',
-                                                    cursor: 'pointer',
-                                                    fontSize: '12px',
-                                                    color: tokens.text,
-                                                    background: selected ? tokens.bgSubtle : 'transparent',
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    gap: '1px'
-                                                },
-                                                children: [
-                                                    jsx('span', {
-                                                        key: 'sl',
-                                                        style: { fontWeight: selected ? 600 : 500 },
-                                                        children: o.short
-                                                    }),
-                                                    jsx('span', {
-                                                        key: 'lg',
-                                                        style: { fontSize: '11px', color: tokens.textMuted },
-                                                        children: o.long
-                                                    })
-                                                ]
-                                            });
-                                        })
-                                    }) : null
-                                ]
+                                key: 'fmt-wrap',
+                                style: { flex: 1, minWidth: 0 },
+                                children: jsx(Select, {
+                                    id: this.labelFormatId,
+                                    size: 'sm',
+                                    value: this.state.labelFormat,
+                                    'aria-label': __t("labelFormat"),
+                                    title: currentFormatLong || __t("labelFormat"),
+                                    onChange: (e: any) => {
+                                        const value = e.target.value as LabelFormat;
+                                        const spec = LABEL_FORMATS[value];
+                                        const perSheet = spec ? spec.labelsPerRow * spec.rowsPerPage : 30;
+                                        // Keep the partial-sheet start inside the new sheet
+                                        this.setState({ labelFormat: value, startPosition: Math.min(this.state.startPosition || 1, perSheet) });
+                                    },
+                                    children: labelFormatOptions.map(o => jsx(Option, { key: o.value, value: o.value, children: `${o.short}: ${o.long}` }))
+                                })
                             }),
-                            jsx('select', {
-                                key: 'font',
-                                id: this.fontSizeId,
-                                'aria-label': __t("fontSize"),
-                                value: this.state.fontSize.toString(),
-                                onChange: (e: any) => this.setState({ fontSize: parseInt(e.target.value) }),
-                                title: __t("fontSize"),
-                                style: { ...selectStyle, width: '64px', flexShrink: 0 },
-                                children: [5, 6, 7, 8, 9, 10, 11, 12, 14, 16].map(size => jsx('option', { key: size, value: size.toString(), children: `${size}pt` }))
+                            jsx('div', {
+                                key: 'font-wrap',
+                                style: { width: '76px', flexShrink: 0 },
+                                children: jsx(Select, {
+                                    id: this.fontSizeId,
+                                    size: 'sm',
+                                    'aria-label': __t("fontSize"),
+                                    title: __t("fontSize"),
+                                    value: this.state.fontSize.toString(),
+                                    onChange: (e: any) => this.setState({ fontSize: parseInt(e.target.value, 10) }),
+                                    children: [5, 6, 7, 8, 9, 10, 11, 12, 14, 16].map(size => jsx(Option, { key: size, value: size.toString(), children: `${size}pt` }))
+                                })
                             })
                         ]
                     }),
-                    // Description of the selected format. Truncates with ellipsis on tight panels.
                     currentFormatLong ? jsx('div', {
                         key: 'fmt-desc',
                         style: {
                             fontSize: '10.5px',
-                            color: tokens.textFaint,
+                            color: tokens.textSecondary,
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis'
@@ -4835,64 +4764,56 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 ]
             })));
 
-            // Row: sort dropdown
-            outputRows.push(formRow('row-sort', __t("sort"), jsx('select', {
-                key: 'sort',
-                id: this.sortById,
-                'aria-label': __t("sortLabels"),
-                value: this.state.sortBy,
-                onChange: (e: any) => this.setState({ sortBy: e.target.value as State['sortBy'] }),
-                title: __t("sortLabelsZipSortIsRequired"),
-                style: { ...selectStyle, flex: 1, minWidth: 0 },
-                children: [
-                    jsx('option', { key: 'none', value: 'none', children: __t("noSortSelectionOrder") }),
-                    jsx('option', { key: 'name', value: 'name', children: __t("nameAZ") }),
-                    jsx('option', { key: 'city', value: 'city', children: __t("cityAZ") }),
-                    jsx('option', { key: 'state', value: 'state', children: __t("stateAZ") }),
-                    jsx('option', { key: 'zip', value: 'zip', children: __t("zipUspsBulkMail") })
-                ]
+            // Row: sort
+            outputRows.push(formRow('row-sort', __t("sort"), jsx('div', {
+                key: 'sort-wrap',
+                style: { flex: 1, minWidth: 0 },
+                children: jsx(Select, {
+                    id: this.sortById,
+                    size: 'sm',
+                    'aria-label': __t("sortLabels"),
+                    title: __t("sortLabelsZipSortIsRequired"),
+                    value: this.state.sortBy,
+                    onChange: (e: any) => this.setState({ sortBy: e.target.value as State['sortBy'] }),
+                    children: [
+                        jsx(Option, { key: 'none', value: 'none', children: __t("noSortSelectionOrder") }),
+                        jsx(Option, { key: 'name', value: 'name', children: __t("nameAZ") }),
+                        jsx(Option, { key: 'city', value: 'city', children: __t("cityAZ") }),
+                        jsx(Option, { key: 'state', value: 'state', children: __t("stateAZ") }),
+                        jsx(Option, { key: 'zip', value: 'zip', children: __t("zipUspsBulkMail") })
+                    ]
+                })
             })));
 
-            // Row: filter checkboxes (compact, side-by-side)
+            // Row: output filters. Each checkbox sits in a label so its text is clickable (11.4).
+            const filterCheckbox = (key: string, text: string, hint: string, checked: boolean, onToggle: (next: boolean) => void) => jsx('label', {
+                key,
+                title: hint,
+                style: { display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer', margin: 0 },
+                children: [
+                    jsx(Checkbox, {
+                        key: 'i',
+                        checked,
+                        onChange: (evt: any, next?: boolean) => onToggle(next ?? !!evt?.target?.checked)
+                    }),
+                    jsx('span', { key: 't', children: text })
+                ]
+            });
             outputRows.push(formRow('row-filters', __t("filter"), jsx('div', {
                 key: 'filters',
                 style: { display: 'flex', gap: '14px', alignItems: 'center', fontSize: '12px', color: tokens.text, flexWrap: 'wrap' },
                 children: [
-                    jsx('label', {
-                        key: 'no-empty',
-                        title: __t("excludeRecordsWithNoAddressData"),
-                        style: { display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' },
-                        children: [
-                            jsx('input', {
-                                key: 'i', type: 'checkbox',
-                                checked: this.state.removeEmptyRecords,
-                                onChange: (e: any) => this.setState({ removeEmptyRecords: e.target.checked }),
-                                style: { width: '14px', height: '14px', accentColor: tokens.primary }
-                            }),
-                            jsx('span', { key: 't', children: __t("noEmpty") })
-                        ]
-                    }),
-                    jsx('label', {
-                        key: 'no-dupes',
-                        title: __t("excludeLabelsWhereAllAddressFields"),
-                        style: { display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' },
-                        children: [
-                            jsx('input', {
-                                key: 'i', type: 'checkbox',
-                                checked: this.state.removeDuplicates,
-                                onChange: (e: any) => this.setState({ removeDuplicates: e.target.checked }),
-                                style: { width: '14px', height: '14px', accentColor: tokens.primary }
-                            }),
-                            jsx('span', { key: 't', children: __t("noDuplicates") })
-                        ]
-                    })
+                    filterCheckbox('no-empty', __t("noEmpty"), __t("excludeRecordsWithNoAddressData"), this.state.removeEmptyRecords,
+                        next => this.setState({ removeEmptyRecords: next })),
+                    filterCheckbox('no-dupes', __t("noDuplicates"), __t("excludeLabelsWhereAllAddressFields"), this.state.removeDuplicates,
+                        next => this.setState({ removeDuplicates: next }))
                 ]
             })));
 
             children.push(collapsibleCard('output-settings', __t("output"), outputRows));
         }
 
-        // Partial-Sheet Start Position — compact: input + grid side-by-side
+        // Partial sheet start position: number box and a clickable sheet side by side
         {
             const fmtSpec = LABEL_FORMATS[this.state.labelFormat] || LABEL_FORMATS.avery5160;
             const cols = fmtSpec.labelsPerRow;
@@ -4900,7 +4821,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             const labelsPerSheet = cols * rows;
             const start = Math.max(1, Math.min(this.state.startPosition, labelsPerSheet));
 
-            // Tighter sizing: max 110px-wide grid, smaller cell height
+            // Tight sizing: grid at most 110px wide, cells no taller than 14px
             const maxGridWidth = 110;
             const cellW = Math.max(7, Math.floor(maxGridWidth / cols));
             const aspect = fmtSpec.height / fmtSpec.width;
@@ -4911,20 +4832,25 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             for (let i = 1; i <= labelsPerSheet; i++) {
                 const isStart = i === start;
                 const isSkipped = i < start;
-                cells.push(jsx('button', {
+                cells.push(jsx(Button, {
                     key: `cell-${i}`,
-                    type: 'button',
+                    icon: true,
+                    size: 'sm',
+                    type: isStart ? 'primary' : 'default',
                     onClick: () => this.setState({ startPosition: i }),
                     title: __t("startAtLabelI", { i: i }),
                     'aria-label': __t("startAtLabelI", { i: i }),
                     'aria-pressed': isStart ? 'true' : 'false',
+                    // The cell is a miniature label, so the box is fixed here; colors are tokens.
                     style: {
                         width: `${cellW}px`,
                         height: `${cellH}px`,
+                        minWidth: 0,
+                        minHeight: 0,
                         padding: 0,
-                        border: isStart ? `1.5px solid ${tokens.primary}` : `1px solid ${tokens.borderStrong}`,
-                        background: isStart ? tokens.primary : (isSkipped ? '#e9ecef' : '#fff'),
-                        cursor: 'pointer',
+                        borderRadius: 0,
+                        border: `1px solid ${isStart ? tokens.primary : tokens.divider}`,
+                        background: isStart ? tokens.primary : (isSkipped ? tokens.background : tokens.surface),
                         boxSizing: 'border-box'
                     }
                 }));
@@ -4939,33 +4865,34 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                             key: 'sp-controls',
                             style: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 },
                             children: [
-                                jsx('label', {
+                                jsx('span', {
                                     key: 'sp-input-label',
-                                    htmlFor: this.startPositionId,
-                                    style: { fontSize: '11px', color: tokens.textMuted },
+                                    'aria-hidden': 'true',
+                                    style: { fontSize: '11px', color: tokens.textSecondary },
                                     children: __t("start")
                                 }),
-                                jsx('input', {
-                                    key: 'sp-input',
-                                    id: this.startPositionId,
-                                    type: 'number',
-                                    min: 1,
-                                    max: labelsPerSheet,
-                                    value: this.state.startPosition,
-                                    onChange: (e: any) => {
-                                        const raw = parseInt(e.target.value, 10);
-                                        if (Number.isFinite(raw)) {
-                                            this.setState({ startPosition: Math.max(1, Math.min(raw, labelsPerSheet)) });
-                                        } else {
-                                            this.setState({ startPosition: 1 });
+                                jsx('div', {
+                                    key: 'sp-input-wrap',
+                                    style: { width: '64px' },
+                                    children: jsx(TextInput, {
+                                        id: this.startPositionId,
+                                        type: 'number',
+                                        size: 'sm',
+                                        min: 1,
+                                        max: labelsPerSheet,
+                                        'aria-label': __t("startPositionLabel", { total: labelsPerSheet }),
+                                        value: String(this.state.startPosition),
+                                        onChange: (e: any) => {
+                                            const raw = parseInt(e.target.value, 10);
+                                            this.setState({ startPosition: Number.isFinite(raw) ? Math.max(1, Math.min(raw, labelsPerSheet)) : 1 });
                                         }
-                                    },
-                                    style: { ...selectStyle, width: '52px', padding: '4px 6px' }
+                                    })
                                 }),
                                 jsx('span', {
                                     key: 'sp-of',
-                                    style: { fontSize: '11px', color: tokens.textFaint },
-                                    children: `of ${labelsPerSheet}`
+                                    'aria-hidden': 'true',
+                                    style: { fontSize: '11px', color: tokens.textSecondary },
+                                    children: __t("ofTotal", { total: labelsPerSheet })
                                 })
                             ]
                         }),
@@ -4982,9 +4909,9 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                 gridAutoRows: `${cellH}px`,
                                 gap: '1px',
                                 padding: '4px',
-                                background: '#fff',
-                                border: `1px solid ${tokens.border}`,
-                                borderRadius: tokens.radiusSm,
+                                background: tokens.surface,
+                                border: `1px solid ${tokens.divider}`,
+                                borderRadius: tokens.radius,
                                 width: 'fit-content'
                             },
                             children: cells
@@ -4994,110 +4921,77 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             ]));
         }
 
-        // Output options merged into the 'Output' card above; this block intentionally removed.
-
-        // Address search panel (only when a geocode URL is configured) - WCAG 1.3.1, 4.1.2
+        // Address search card (only when a geocode URL is configured)
         const geocodeUrl = (this.props.config as any)?.geocodeUrl as string | undefined;
         if (geocodeUrl && geocodeUrl.trim() && currentLayer) {
-            const suggestionsListId = 'address-suggestions-list';
+            const suggestionsListId = `${this.addressSearchInputId}-suggestions`;
             const hasSuggestions = this.state.addressSuggestionsOpen
                 && this.state.addressSearchText.trim().length >= 2
                 && this.state.addressSuggestions.length > 0;
 
-            const searchInput = jsx('input', {
-                key: 'address-search-input',
-                id: this.addressSearchInputId,
-                type: 'text',
-                role: 'combobox',
-                'aria-expanded': hasSuggestions ? 'true' : 'false',
-                'aria-controls': suggestionsListId,
-                'aria-autocomplete': 'list',
-                placeholder: __t("searchByAddress"),
-                value: this.state.addressSearchText,
-                onChange: this.handleAddressSearchChange,
-                onFocus: () => this.setState({ addressSuggestionsOpen: true }),
-                onBlur: () => {
-                    // Defer so a click on a suggestion can register before the list closes
-                    window.setTimeout(() => this.setState({ addressSuggestionsOpen: false }), 150);
-                },
-                style: {
-                    width: '100%',
-                    padding: '7px 30px 7px 32px',
-                    fontSize: '12px',
-                    borderRadius: tokens.radiusSm,
-                    border: `1px solid ${tokens.borderStrong}`,
-                    color: tokens.text,
-                    background: '#fff',
-                    boxSizing: 'border-box',
-                    fontFamily: 'inherit',
-                    outline: 'none'
-                }
-            });
-
-            // Magnifying-glass prefix icon
-            const searchIcon = jsx('svg', {
-                key: 'addr-search-icon',
-                xmlns: 'http://www.w3.org/2000/svg',
-                width: 16, height: 16, viewBox: '0 0 24 24',
-                fill: 'none', stroke: tokens.textFaint, strokeWidth: 2,
-                strokeLinecap: 'round', strokeLinejoin: 'round',
-                'aria-hidden': 'true',
-                style: { position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' },
+            const searchRow = jsx('div', {
+                key: 'address-search-row',
+                style: { display: 'flex', alignItems: 'center', gap: '6px' },
                 children: [
-                    jsx('circle', { key: 'c', cx: 11, cy: 11, r: 7 }),
-                    jsx('line', { key: 'l', x1: 21, y1: 21, x2: 16.65, y2: 16.65 })
+                    jsx('span', {
+                        key: 'addr-search-icon',
+                        'aria-hidden': 'true',
+                        style: { display: 'flex', color: tokens.textSecondary, flexShrink: 0 },
+                        children: jsx(CalciteIcon, { icon: 'search', scale: 's' })
+                    }),
+                    jsx('div', {
+                        key: 'addr-input-wrap',
+                        style: { flex: 1, minWidth: 0 },
+                        children: jsx(TextInput, {
+                            id: this.addressSearchInputId,
+                            size: 'sm',
+                            type: 'text',
+                            role: 'combobox',
+                            'aria-expanded': hasSuggestions ? 'true' : 'false',
+                            'aria-controls': suggestionsListId,
+                            'aria-autocomplete': 'list',
+                            'aria-label': __t("addressSearch"),
+                            placeholder: __t("searchByAddress"),
+                            value: this.state.addressSearchText,
+                            onChange: this.handleAddressSearchChange,
+                            onFocus: () => this.setState({ addressSuggestionsOpen: true }),
+                            onBlur: () => {
+                                // Defer so a click on a suggestion can register before the list closes
+                                window.setTimeout(() => this.setState({ addressSuggestionsOpen: false }), 150);
+                            }
+                        })
+                    }),
+                    // Clear button, only when there is text
+                    this.state.addressSearchText ? jsx(Button, {
+                        key: 'addr-clear-x',
+                        size: 'sm',
+                        type: 'tertiary',
+                        icon: true,
+                        title: __t("clearAddress"),
+                        'aria-label': __t("clearAddress"),
+                        onClick: this.clearAddressSearch,
+                        style: { flexShrink: 0 },
+                        children: jsx(CalciteIcon, { icon: 'x', scale: 's' })
+                    }) : null
                 ]
             });
-
-            // Inline clear button — only shown when there is text
-            const clearXBtn = this.state.addressSearchText
-                ? jsx('button', {
-                    key: 'addr-clear-x',
-                    type: 'button',
-                    'aria-label': __t("clearAddress"),
-                    title: __t("clearAddress"),
-                    onMouseDown: (e: any) => { e.preventDefault(); this.clearAddressSearch(); },
-                    style: {
-                        position: 'absolute',
-                        right: '6px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        color: tokens.textMuted,
-                        lineHeight: 0,
-                        borderRadius: '4px'
-                    },
-                    children: jsx('svg', {
-                        xmlns: 'http://www.w3.org/2000/svg',
-                        width: 14, height: 14, viewBox: '0 0 24 24',
-                        fill: 'none', stroke: 'currentColor', strokeWidth: 2,
-                        strokeLinecap: 'round', strokeLinejoin: 'round',
-                        'aria-hidden': 'true',
-                        children: [
-                            jsx('line', { key: 'a', x1: 18, y1: 6, x2: 6, y2: 18 }),
-                            jsx('line', { key: 'b', x1: 6, y1: 6, x2: 18, y2: 18 })
-                        ]
-                    })
-                })
-                : null;
 
             const suggestionsList = hasSuggestions ? jsx('ul', {
                 key: 'address-suggestions',
                 id: suggestionsListId,
                 role: 'listbox',
+                'aria-label': __t("addressSearch"),
                 style: {
                     listStyle: 'none',
                     margin: '6px 0 0',
                     padding: '4px 0',
-                    border: `1px solid ${tokens.border}`,
-                    borderRadius: tokens.radiusSm,
-                    background: '#fff',
+                    border: `1px solid ${tokens.divider}`,
+                    borderRadius: tokens.radius,
+                    background: tokens.surface,
+                    color: tokens.text,
                     maxHeight: '200px',
                     overflowY: 'auto',
-                    boxShadow: tokens.shadowMd,
+                    boxShadow: tokens.shadowHover,
                     position: 'absolute',
                     left: 0,
                     right: 0,
@@ -5116,147 +5010,75 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                             this.pickAddressSuggestion(s);
                         }
                     },
-                    style: {
-                        padding: '8px 12px',
-                        fontSize: '12.5px',
-                        cursor: 'pointer',
-                        color: tokens.text,
-                        transition: 'background 80ms ease'
-                    },
-                    onMouseEnter: (e: any) => { e.currentTarget.style.background = tokens.bgSubtle; },
+                    onMouseEnter: (e: any) => { e.currentTarget.style.background = tokens.background; },
                     onMouseLeave: (e: any) => { e.currentTarget.style.background = 'transparent'; },
+                    style: { padding: '8px 12px', fontSize: '12.5px', cursor: 'pointer' },
                     children: s.text
                 }))
             }) : null;
 
-            // Status line renders only when there is something to say (error,
-            // searching, found, hint). No reserved height, so the idle card stays compact.
-            const statusSlotStyle: any = {
-                marginTop: '6px'
-            };
-
+            // Status line renders only when there is something to say (error, searching,
+            // found, hint). No reserved height, so the idle card stays compact.
             const statusContent = this.state.addressSearchError
+                ? jsx('div', {
+                    key: 'addr-error',
+                    role: 'alert',
+                    style: { ...bannerStyle(tokens.danger, tokens.surface), display: 'flex', flexDirection: 'column', gap: '4px' },
+                    children: [
+                        jsx('div', { key: 'h', style: { fontWeight: 600 }, children: __t("geocoderError") }),
+                        jsx('div', { key: 'd', style: { fontSize: '11px', wordBreak: 'break-word' }, children: this.state.addressSearchError }),
+                        jsx('div', { key: 't', style: { fontSize: '11px', color: tokens.textSecondary }, children: __t("openTheBrowserConsoleForFull") })
+                    ]
+                })
+                : this.state.addressSearchLoading
                     ? jsx('div', {
-                        key: 'addr-error',
-                        role: 'alert',
-                        style: {
-                            fontSize: '12px',
-                            color: tokens.danger,
-                            padding: '8px 10px',
-                            background: tokens.dangerBg,
-                            border: `1px solid ${tokens.danger}33`,
-                            borderRadius: tokens.radiusSm,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px'
-                        },
+                        key: 'addr-loading',
+                        style: { fontSize: '11.5px', color: tokens.textSecondary, display: 'flex', alignItems: 'center', gap: '6px' },
                         children: [
-                            jsx('div', { key: 'h', style: { fontWeight: 600 }, children: __t("geocoderError") }),
-                            jsx('div', { key: 'd', style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: '11px', wordBreak: 'break-word' }, children: this.state.addressSearchError }),
-                            jsx('div', { key: 't', style: { fontSize: '11px', color: tokens.textMuted }, children: __t("openTheBrowserConsoleForFull") })
+                            jsx(CalciteLoader, { key: 'spin', inline: true, label: __t("searching") }),
+                            jsx('span', { key: 't', children: __t("searching") })
                         ]
                     })
-                    : this.state.addressSearchLoading
+                    : (this.state.searchedAddress
                         ? jsx('div', {
-                            key: 'addr-loading',
-                            style: { fontSize: '11.5px', color: tokens.textMuted, display: 'flex', alignItems: 'center', gap: '6px' },
-                            children: [
-                                jsx('span', {
-                                    key: 'spin',
-                                    'aria-hidden': 'true',
-                                    style: {
-                                        width: '10px', height: '10px',
-                                        border: `2px solid ${tokens.border}`,
-                                        borderTopColor: tokens.primary,
-                                        borderRadius: '50%',
-                                        animation: 'mlspin 0.7s linear infinite',
-                                        display: 'inline-block'
-                                    }
-                                }),
-                                jsx('span', { key: 't', children: __t("searching") })
-                            ]
+                            key: 'addr-found',
+                            style: { ...bannerStyle(tokens.primary, tokens.infoBg), padding: '6px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+                            children: this.state.searchedAddress.label
                         })
-                        : (this.state.searchedAddress
+                        : (this.state.addressSearchText.trim().length > 0
+                            && this.state.addressSearchText.trim().length < 2
                             ? jsx('div', {
-                                key: 'addr-found',
-                                style: {
-                                    fontSize: '12px',
-                                    color: tokens.success,
-                                    padding: '6px 10px',
-                                    background: tokens.successBg,
-                                    border: `1px solid ${tokens.success}33`,
-                                    borderRadius: tokens.radiusSm,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px'
-                                },
-                                children: [
-                                    jsx('span', {
-                                        key: 'lbl',
-                                        style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-                                        children: this.state.searchedAddress.label
-                                    })
-                                ]
+                                key: 'addr-hint',
+                                style: { fontSize: '11.5px', color: tokens.textSecondary },
+                                children: __t("typeAtLeast2Characters")
                             })
-                            : (this.state.addressSearchText.trim().length > 0
-                                && this.state.addressSearchText.trim().length < 2
-                                ? jsx('div', {
-                                    key: 'addr-hint',
-                                    style: { fontSize: '11.5px', color: tokens.textFaint },
-                                    children: __t("typeAtLeast2Characters")
-                                })
-                                : null));
+                            : null));
             const statusLine = statusContent
-                ? jsx('div', { key: 'addr-status-slot', style: statusSlotStyle, children: statusContent })
+                ? jsx('div', { key: 'addr-status-slot', style: { marginTop: '6px' }, children: statusContent })
                 : null;
-
-            // Buttons inherit the polished primary/secondary styles defined later for actions,
-            // but we need them here too. Recreate locally with smaller padding.
-            const localBtnBase: any = {
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '6px 12px', fontSize: '12px', fontWeight: 600,
-                borderRadius: tokens.radiusSm, cursor: 'pointer',
-                fontFamily: 'inherit', border: 'none',
-                transition: 'background 120ms ease, border-color 120ms ease'
-            };
-            const localPrimary = (disabled: boolean): any => ({
-                ...localBtnBase,
-                background: disabled ? '#a8c8dc' : tokens.primary,
-                color: '#fff',
-                cursor: disabled ? 'not-allowed' : 'pointer',
-                opacity: disabled ? 0.7 : 1
-            });
-            const localSecondary = (disabled: boolean): any => ({
-                ...localBtnBase,
-                background: '#fff',
-                color: tokens.text,
-                border: `1px solid ${tokens.borderStrong}`,
-                cursor: disabled ? 'not-allowed' : 'pointer',
-                opacity: disabled ? 0.45 : 1
-            });
 
             const actionRow = jsx('div', {
                 key: 'addr-actions',
                 style: { display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' },
                 children: [
-                    jsx('button', {
+                    jsx(Button, {
                         key: 'addr-select',
-                        type: 'button',
+                        size: 'sm',
+                        type: 'primary',
                         disabled: !this.state.searchedAddress,
                         title: __t("selectFeaturesAtTheSearchedAddress"),
                         'aria-label': __t("selectFeaturesAtTheSearchedAddress2"),
                         onClick: this.selectFeaturesAtSearchedAddress,
-                        style: localPrimary(!this.state.searchedAddress),
                         children: __t("selectFeaturesHere")
                     }),
-                    jsx('button', {
+                    jsx(Button, {
                         key: 'addr-clear',
-                        type: 'button',
+                        size: 'sm',
+                        type: 'default',
                         disabled: !this.state.searchedAddress && !this.state.addressSearchText,
                         title: __t("clearTheSearchedAddress"),
                         'aria-label': __t("clearTheSearchedAddress"),
                         onClick: this.clearAddressSearch,
-                        style: localSecondary(!this.state.searchedAddress && !this.state.addressSearchText),
                         children: __t("clear")
                     })
                 ]
@@ -5266,7 +5088,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 jsx('div', {
                     key: 'address-search-wrapper',
                     style: { position: 'relative' },
-                    children: [searchIcon, searchInput, clearXBtn, suggestionsList]
+                    children: [searchRow, suggestionsList]
                 }),
                 statusLine,
                 actionRow
@@ -5276,9 +5098,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (parcelVisible) {
             children.push(collapsibleCard('parcel-search-section', __t('parcelSelectionTitle'), [
                 jsx(ParcelSearch, {
-                    key: [this.parcelSearchRevision, inheritedParcelLayerId(this.props.config), this.props.config.parcelSearchField].join(':'),
+                    key: [this.parcelSearchRevision, parcelLayerKey, this.props.config.parcelSearchField].join(':'),
                     view: this.state.mapView.view,
-                    layerId: inheritedParcelLayerId(this.props.config),
+                    layerId: parcelLayerKey,
+                    // A parcel layer that is not in the map is handed over directly
+                    layer: isExternalKey(parcelLayerKey) ? this.layerForKey(parcelLayerKey) : undefined,
                     fieldName: this.props.config.parcelSearchField,
                     fieldLabel: this.props.config.parcelSearchFieldAlias,
                     bufferDistance: this.state.bufferDistance,
@@ -5294,106 +5118,54 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             ], { keepMounted: true }));
         }
 
-        // Drawing tools section - with accessibility improvements (WCAG 1.3.1, 4.1.2)
+        // Drawing tools card
         if (enableGeometrySelection && currentLayer) {
             const drawSectionChildren = [
                 jsx('div', {
                     key: 'draw-tools',
                     role: 'toolbar',
-                    'aria-labelledby': 'draw-section-heading',
+                    'aria-label': __t("drawSelection"),
                     style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '4px' },
                     children: [
                         ...drawTools.map(({ tool, icon, label }) =>
                             jsx(Button, {
-                                type: this.state.currentTool === tool ? 'primary' : 'default',
-                                size: 'sm',
                                 key: tool,
+                                icon: true,
+                                size: 'sm',
+                                type: this.state.currentTool === tool ? 'primary' : 'default',
                                 onClick: () => this.activateDrawTool(tool as "polygon" | "point" | "rectangle" | "circle" | "polyline" | "multipoint"),
                                 disabled: this.state.isPickingParcels || (this.state.isDrawing && this.state.currentTool !== tool),
                                 title: __t("drawToLowerCaseSelection", { toLowerCase: label.toLowerCase() }),
                                 'aria-label': __t("drawToLowerCaseSelection", { toLowerCase: label.toLowerCase() }),
                                 'aria-pressed': this.state.currentTool === tool ? 'true' : 'false',
-                                style: {
-                                    background: this.state.currentTool === tool ? '#0079c1' : '#fff',
-                                    border: '1px solid #767676',
-                                    padding: '6px',
-                                    borderRadius: '4px',
-                                    cursor: (this.state.isDrawing && this.state.currentTool !== tool) ? 'not-allowed' : 'pointer',
-                                    opacity: (this.state.isDrawing && this.state.currentTool !== tool) ? 0.4 : 1
-                                },
-                                children: jsx('img', {
-                                    src: icon,
-                                    alt: '',
-                                    'aria-hidden': 'true',
-                                    style: {
-                                        width: '16px',
-                                        height: '16px',
-                                        filter: this.state.currentTool === tool ? 'brightness(0) invert(1)' : 'none'
-                                    }
-                                })
+                                children: maskIcon(icon, 'i')
                             })
                         ),
-                        // Add mode button - allows adding individual features to existing selections
+                        // Add mode: add individual features to the existing selection
                         this.state.selections.length > 0 && jsx(Button, {
-                            type: this.state.isAddMode ? 'primary' : 'default',
-                            size: 'sm',
                             key: 'add-mode',
+                            icon: true,
+                            size: 'sm',
+                            type: this.state.isAddMode ? 'primary' : 'default',
                             onClick: this.toggleAddMode,
                             disabled: this.state.isPickingParcels || this.state.isDrawing,
                             title: this.state.isAddMode ? __t("exitAddMode") : __t("addFeaturesToSelection"),
                             'aria-label': this.state.isAddMode ? __t("exitAddMode") : __t("addFeaturesToSelection"),
                             'aria-pressed': this.state.isAddMode ? 'true' : 'false',
-                            style: {
-                                background: this.state.isAddMode ? '#0079c1' : '#fff',
-                                border: `1px solid ${this.state.isAddMode ? '#0079c1' : '#767676'}`,
-                                padding: '6px',
-                                borderRadius: '4px',
-                                cursor: this.state.isDrawing ? 'not-allowed' : 'pointer',
-                                opacity: this.state.isDrawing ? 0.4 : 1,
-                                minWidth: '28px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                            },
-                            children: jsx('span', {
-                                'aria-hidden': 'true',
-                                style: {
-                                    fontSize: '18px',
-                                    fontWeight: 'bold',
-                                    lineHeight: '1',
-                                    color: this.state.isAddMode ? '#fff' : '#333'
-                                },
-                                children: '+'
-                            })
+                            children: jsx(CalciteIcon, { icon: 'plus', scale: 's' })
                         }),
-                        // Delete mode button - allows removing individual drawn geometries
+                        // Delete mode: remove individual selection areas
                         this.state.selections.length > 0 && jsx(Button, {
-                            type: this.state.isDeleteMode ? 'danger' : 'default',
-                            size: 'sm',
                             key: 'delete-mode',
+                            icon: true,
+                            size: 'sm',
+                            type: this.state.isDeleteMode ? 'danger' : 'default',
                             onClick: this.toggleDeleteMode,
                             disabled: this.state.isPickingParcels || this.state.isDrawing,
                             title: this.state.isDeleteMode ? __t("exitDeleteMode") : __t("removeIndividualSelectionAreas"),
                             'aria-label': this.state.isDeleteMode ? __t("exitDeleteMode") : __t("removeIndividualSelectionAreas"),
                             'aria-pressed': this.state.isDeleteMode ? 'true' : 'false',
-                            style: {
-                                background: this.state.isDeleteMode ? '#c9252d' : '#fff',
-                                border: `1px solid ${this.state.isDeleteMode ? '#c9252d' : '#767676'}`,
-                                padding: '6px',
-                                borderRadius: '4px',
-                                cursor: this.state.isDrawing ? 'not-allowed' : 'pointer',
-                                opacity: this.state.isDrawing ? 0.4 : 1
-                            },
-                            children: jsx('img', {
-                                src: TrashIcon,
-                                alt: '',
-                                'aria-hidden': 'true',
-                                style: {
-                                    width: '16px',
-                                    height: '16px',
-                                    filter: this.state.isDeleteMode ? 'brightness(0) invert(1)' : 'none'
-                                }
-                            })
+                            children: jsx(CalciteIcon, { icon: 'trash', scale: 's' })
                         })
                     ]
                 }),
@@ -5401,37 +5173,38 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     key: 'buffer-controls',
                     style: { display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' },
                     children: [
-                        jsx('label', {
+                        jsx('span', {
                             key: 'buffer-label-inline',
-                            htmlFor: this.bufferInputId,
-                            style: { fontSize: '11px', color: tokens.textMuted, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' },
+                            'aria-hidden': 'true',
+                            style: { ...smallLabelStyle, fontSize: '11px', flexShrink: 0 },
                             children: __t("buffer")
                         }),
-                        jsx('input', {
-                            key: 'buffer-input',
-                            id: this.bufferInputId,
-                            type: 'number',
-                            min: 0,
-                            value: this.state.bufferDistance.toString(),
-                            onChange: e => this.setState({ bufferDistance: Number(e.target.value) }),
-                            title: __t("bufferDistance"),
-                            style: { ...selectStyle, width: '4.5em', padding: '4px 6px' }
+                        jsx('div', {
+                            key: 'buffer-input-wrap',
+                            style: { width: '72px', flexShrink: 0 },
+                            children: jsx(TextInput, {
+                                id: this.bufferInputId,
+                                type: 'number',
+                                size: 'sm',
+                                min: 0,
+                                'aria-label': __t("bufferDistance"),
+                                title: __t("bufferDistance"),
+                                value: this.state.bufferDistance.toString(),
+                                onChange: (e: any) => this.setState({ bufferDistance: Number(e.target.value) })
+                            })
                         }),
-                        jsx('label', {
-                            key: 'buffer-unit-label',
-                            htmlFor: this.bufferUnitId,
-                            style: { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 },
-                            children: __t("bufferUnit")
-                        }),
-                        jsx('select', {
-                            key: 'buffer-unit',
-                            id: this.bufferUnitId,
-                            value: this.state.bufferUnit,
-                            onChange: e => this.setState({ bufferUnit: e.target.value }),
-                            title: __t("bufferDistanceUnit"),
-                            'aria-label': __t("bufferDistanceUnit"),
-                            style: { ...selectStyle, padding: '4px 6px', flex: 1, minWidth: 0 },
-                            children: ['feet', 'meters', 'kilometers', 'miles'].map(u => jsx('option', { key: u, value: u, children: u }))
+                        jsx('div', {
+                            key: 'buffer-unit-wrap',
+                            style: { flex: 1, minWidth: 0 },
+                            children: jsx(Select, {
+                                id: this.bufferUnitId,
+                                size: 'sm',
+                                value: this.state.bufferUnit,
+                                onChange: (e: any) => this.setState({ bufferUnit: e.target.value }),
+                                title: __t("bufferDistanceUnit"),
+                                'aria-label': __t("bufferDistanceUnit"),
+                                children: ['feet', 'meters', 'kilometers', 'miles'].map(u => jsx(Option, { key: u, value: u, children: __t(`parcelUnit_${u}`) }))
+                            })
                         })
                     ]
                 })
@@ -5451,10 +5224,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 ];
 
                 if (isMultipoint) {
+                    // Second row of the banner: the buttons wrap under the text (11.3)
                     alertChildren.push(
                         jsx('div', {
                             key: 'multipoint-actions',
-                            style: { display: 'flex', gap: '6px', marginTop: '6px' },
+                            style: { display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' },
                             children: [
                                 jsx(Button, {
                                     key: 'finish-multipoint',
@@ -5464,11 +5238,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                     onClick: this.finishMultipointDrawing,
                                     title: __t("finishMultipointSelection"),
                                     'aria-label': __t("finishMultipointSelectionWithMultipointCountPoints", { multipointCount: multipointCount }),
-                                    style: {
-                                        fontSize: '11px',
-                                        padding: '4px 12px',
-                                        opacity: multipointCount === 0 ? 0.5 : 1
-                                    },
                                     children: __t("finishMultipointCount", { multipointCount: multipointCount })
                                 }),
                                 jsx(Button, {
@@ -5478,7 +5247,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                     onClick: () => this.cancelDrawing(),
                                     title: __t("cancelMultipointSelection"),
                                     'aria-label': __t("cancelMultipointSelection"),
-                                    style: { fontSize: '11px', padding: '4px 12px' },
+                                    style: { marginLeft: 'auto' },
                                     children: __t("cancel")
                                 })
                             ]
@@ -5490,16 +5259,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     jsx('div', {
                         key: 'drawing-alert',
                         role: 'status',
-                        'aria-live': 'polite',
-                        style: {
-                            marginTop: '8px',
-                            padding: '8px 10px',
-                            background: '#fff3cd',
-                            border: '1px solid #ffc107',
-                            borderRadius: '4px',
-                            color: '#664d03',
-                            fontSize: '12px'
-                        },
+                        style: { ...bannerStyle(tokens.warning, tokens.warningBg), marginTop: '8px' },
                         children: alertChildren
                     })
                 );
@@ -5507,8 +5267,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             children.push(collapsibleCard('draw-section', __t("drawSelection"), drawSectionChildren));
         }
-
-        // Selection summary moved to the header banner (top of widget) for visibility.
 
         // Review list: every selected record with its ID, name and address, and a Remove/Restore
         // button per row so users can leave specific records out of the export. The widget owns
@@ -5541,8 +5299,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             ]));
         }
 
-        // Live label preview - shows what one label will look like with current settings.
-        // Renders inline (HTML/CSS), updates as the user changes format/font/sort/mappings.
+        // Live label preview: what one label will look like with the current settings.
         {
             const fmtSpec = LABEL_FORMATS[this.state.labelFormat] || LABEL_FORMATS.avery5160;
 
@@ -5553,7 +5310,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 : null;
 
             if (firstFeature && currentFields) {
-                // Apply the active sort first so the user sees the *first label that will print*
+                // Apply the active sort first so the user sees the first label that will print
                 const sorted = this.sortFeatures(
                     this.applyReviewExclusions(this.state.selections.flatMap(s => s.features)),
                     currentFields,
@@ -5565,32 +5322,31 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             const usingSample = previewLines.length === 0;
             if (usingSample) {
-                previewLines = ['Sample Recipient', '123 Main Street', 'Anytown, ST 12345'];
+                previewLines = [__t("sampleRecipient"), __t("sampleStreet"), __t("sampleCityLine")];
             }
 
-            // Scale: target ~260px wide preview now that the export section is full-width again.
+            // Scale: aim for a preview about 260px wide
             const targetMaxWidth = 260;
             const scale = Math.min(targetMaxWidth / fmtSpec.width, 1.4);
             const boxW = Math.round(fmtSpec.width * scale);
             const boxH = Math.round(fmtSpec.height * scale);
-            // Allow tiny font sizes (down to 5pt) to scale proportionally in
-            // the preview — 9px floor would otherwise lie about 5/6/7pt picks.
+            // Let small font sizes (down to 5pt) scale in proportion in the preview
             const previewFontPx = Math.max(6, Math.round(this.state.fontSize * scale));
 
             children.push(collapsibleCard('preview-panel', __t("preview"), [
                 jsx('div', {
                     key: 'preview-meta',
-                    style: { fontSize: '11px', color: tokens.textMuted, marginBottom: '8px' },
-                    children: __t("toUpperCaseFontSizePtValue", { toUpperCase: this.state.labelFormat.toUpperCase(), fontSize: this.state.fontSize, value: usingSample ? ' · sample data' : '' })
+                    style: { fontSize: '11px', color: tokens.textSecondary, marginBottom: '8px' },
+                    children: __t("toUpperCaseFontSizePtValue", { toUpperCase: this.state.labelFormat.toUpperCase(), fontSize: this.state.fontSize, value: usingSample ? ` · ${__t("sampleData")}` : '' })
                 }),
                 jsx('div', {
                     key: 'preview-stage',
                     style: {
                         display: 'flex',
                         justifyContent: 'center',
-                        background: '#fff',
-                        border: `1px dashed ${tokens.border}`,
-                        borderRadius: tokens.radiusSm,
+                        background: tokens.background,
+                        border: `1px dashed ${tokens.divider}`,
+                        borderRadius: tokens.radius,
                         padding: '10px'
                     },
                     children: jsx('div', {
@@ -5599,9 +5355,9 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                         style: {
                             width: `${boxW}px`,
                             height: `${boxH}px`,
-                            border: `1px solid ${tokens.borderStrong}`,
+                            border: `1px solid ${tokens.divider}`,
                             borderRadius: '2px',
-                            background: '#fff',
+                            background: tokens.surface,
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'center',
@@ -5629,88 +5385,18 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             ]));
         }
 
-        // Action Buttons — labeled, with primary/secondary hierarchy
+        // Export buttons: Print is the main action, the rest follow.
         const isBusy = this.state.isGenerating;
         const noSelection = !this.state.selections.length && !this.state.isDrawing;
-
-        const actionBtnLabel: any = {
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '7px 10px',
-            fontSize: '12px',
-            fontWeight: 600,
-            fontFamily: tokens.fontStack,
-            borderRadius: tokens.radiusSm,
-            cursor: 'pointer',
-            transition: 'background 120ms ease, border-color 120ms ease, transform 120ms ease',
-            border: 'none',
-            whiteSpace: 'nowrap'
-        };
-        const actionPrimary = (busy: boolean): any => ({
-            ...actionBtnLabel,
-            background: busy ? '#7fb6d8' : tokens.primary,
-            color: '#fff',
-            opacity: busy ? 0.7 : 1,
-            cursor: busy ? 'not-allowed' : 'pointer',
-            boxShadow: busy ? 'none' : '0 1px 2px rgba(0, 121, 193, 0.25)'
-        });
-        const actionSecondary = (disabled: boolean): any => ({
-            ...actionBtnLabel,
-            background: '#fff',
-            color: tokens.text,
-            border: `1px solid ${tokens.borderStrong}`,
-            opacity: disabled ? 0.45 : 1,
-            cursor: disabled ? 'not-allowed' : 'pointer'
-        });
-        const actionDanger = (disabled: boolean): any => ({
-            ...actionBtnLabel,
-            background: '#fff',
-            color: disabled ? tokens.textFaint : tokens.danger,
-            border: `1px solid ${disabled ? tokens.border : tokens.danger}66`,
-            opacity: disabled ? 0.45 : 1,
-            cursor: disabled ? 'not-allowed' : 'pointer'
-        });
-
-        // Inline printer icon (avoids adding a new asset file)
-        const printerIcon = jsx('svg', {
-            xmlns: 'http://www.w3.org/2000/svg',
-            width: 16, height: 16, viewBox: '0 0 24 24',
-            fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
-            strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+        const actionButton = (key: string, icon: string, text: string, extra: any) => jsx(Button, {
+            key,
+            size: 'sm',
+            type: 'default',
+            ...extra,
+            style: { ...iconTextStyle, ...(extra.style || {}) },
             children: [
-                jsx('polyline', { key: 'top', points: '6 9 6 2 18 2 18 9' }),
-                jsx('path', { key: 'body', d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }),
-                jsx('rect', { key: 'paper', x: 6, y: 14, width: 12, height: 8 })
-            ]
-        });
-        const downloadIcon = jsx('svg', {
-            xmlns: 'http://www.w3.org/2000/svg', width: 16, height: 16, viewBox: '0 0 24 24',
-            fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
-            strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
-            children: [
-                jsx('path', { key: 'arrow', d: 'M12 4v12m0 0l-4-4m4 4l4-4' }),
-                jsx('path', { key: 'tray', d: 'M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2' })
-            ]
-        });
-        const csvIconSm = jsx('svg', {
-            xmlns: 'http://www.w3.org/2000/svg', width: 16, height: 16, viewBox: '0 0 24 24',
-            fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
-            strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
-            children: [
-                jsx('path', { key: 'doc', d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }),
-                jsx('path', { key: 'fold', d: 'M14 2v6h6' })
-            ]
-        });
-        const trashIconSm = jsx('svg', {
-            xmlns: 'http://www.w3.org/2000/svg', width: 16, height: 16, viewBox: '0 0 24 24',
-            fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
-            strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
-            children: [
-                jsx('path', { key: 'lid', d: 'M3 6h18' }),
-                jsx('path', { key: 'body', d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }),
-                jsx('path', { key: 'handle', d: 'M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2' })
+                jsx(CalciteIcon, { key: 'i', icon, scale: 's', 'aria-hidden': 'true' }),
+                jsx('span', { key: 'lbl', children: text })
             ]
         });
 
@@ -5718,118 +5404,89 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             key: 'action-buttons',
             role: 'toolbar',
             'aria-label': __t("exportPrintAndClearActions"),
-            style: {
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '6px',
-                marginTop: '0'
-            },
+            style: { display: 'flex', flexWrap: 'wrap', gap: '6px' },
             children: [
-                // Print is the headline action — flex-grows to take remaining width
-                jsx('button', {
-                    key: 'print-button',
-                    type: 'button',
+                actionButton('print-button', 'print', isBusy ? __t("working") : __t("printLabels"), {
+                    type: 'primary',
                     onClick: this.executePrintPDFLabels,
                     disabled: isBusy,
                     title: __t("openThePdfAndPrintDirectly"),
                     'aria-label': __t("printLabels"),
                     'aria-busy': isBusy,
-                    style: { ...actionPrimary(isBusy), flex: '1 1 130px' },
-                    children: [printerIcon, jsx('span', { key: 'lbl', children: isBusy ? __t("working") : __t("printLabels") })]
+                    style: { flex: '1 1 130px' }
                 }),
-                jsx('button', {
-                    key: 'pdf-button',
-                    type: 'button',
+                actionButton('pdf-button', 'download', 'PDF', {
                     onClick: () => this.executeGeneratePDFLabels('download'),
                     disabled: isBusy,
                     title: __t("downloadAPdfOfTheLabels"),
                     'aria-label': __t("downloadPdf"),
-                    'aria-busy': isBusy,
-                    style: actionSecondary(isBusy),
-                    children: [downloadIcon, jsx('span', { key: 'lbl', children: 'PDF' })]
+                    'aria-busy': isBusy
                 }),
-                jsx('button', {
-                    key: 'csv-button',
-                    type: 'button',
+                actionButton('csv-button', 'file', 'CSV', {
                     onClick: this.generateLabels,
                     disabled: isBusy,
                     title: __t("exportLabelsAsCsv"),
                     'aria-label': __t("exportCsv"),
-                    'aria-busy': isBusy,
-                    style: actionSecondary(isBusy),
-                    children: [csvIconSm, jsx('span', { key: 'lbl', children: 'CSV' })]
+                    'aria-busy': isBusy
                 }),
-                jsx('button', {
-                    key: 'clear-button',
-                    type: 'button',
+                actionButton('clear-button', 'trash', __t("clear"), {
                     onClick: this.clearSelection,
                     disabled: noSelection,
                     title: __t("clearAllSelections"),
-                    'aria-label': __t("clearSelection"),
-                    style: actionDanger(noSelection),
-                    children: [trashIconSm, jsx('span', { key: 'lbl', children: __t("clear") })]
+                    'aria-label': __t("clearSelection")
                 })
             ]
         }));
 
-        // User message - with live region for screen readers (WCAG 4.1.3)
-        if (this.state.userMessage.type) {
-            const messageRole = this.state.userMessage.type === 'error' ? 'alert' : 'status';
-            const ariaLive = this.state.userMessage.type === 'error' ? 'assertive' : 'polite';
-            const messageStyles = {
-                success: { background: '#d4edda', border: '1px solid #b1dfbb', color: '#155724' },
-                error: { background: '#f8d7da', border: '1px solid #f1b0b7', color: '#721c24' },
-                warning: { background: '#fff3cd', border: '1px solid #ffda6a', color: '#664d03' },
-                info: { background: '#d1ecf1', border: '1px solid #9ed5e2', color: '#0c5460' }
-            };
-            const currentStyle = messageStyles[this.state.userMessage.type] || messageStyles.info;
+        // The one polite live region for results (11.4). Every message the widget shows
+        // is also written here, so screen readers hear it once.
+        children.push(jsx('div', {
+            key: 'live-region',
+            role: 'status',
+            'aria-live': 'polite',
+            'aria-atomic': 'true',
+            style: hiddenStyle,
+            children: this.state.userMessage.type ? this.state.userMessage.text : ''
+        }));
 
+        // The visible message: a jimu-ui Alert pinned to the corner. It is hidden from
+        // assistive technology because the live region above already carries the text.
+        if (this.state.userMessage.type) {
             children.push(jsx('div', {
                 key: 'user-message',
-                role: messageRole,
-                'aria-live': ariaLive,
+                'aria-hidden': 'true',
                 style: {
                     position: 'fixed',
                     top: '16px',
                     right: '16px',
                     zIndex: 9999,
-                    padding: '10px 14px',
-                    borderRadius: '5px',
-                    maxWidth: '300px',
-                    fontSize: '13px',
-                    fontWeight: '500',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                    ...currentStyle
+                    width: '300px',
+                    maxWidth: 'calc(100vw - 32px)',
+                    boxShadow: tokens.shadowHover,
+                    borderRadius: tokens.radius
                 },
-                children: this.state.userMessage.text
+                children: jsx(Alert, {
+                    type: this.state.userMessage.type,
+                    withIcon: true,
+                    text: this.state.userMessage.text,
+                    style: { width: '100%' }
+                })
             }));
         }
 
-        // Confirm dialog - with accessibility attributes (WCAG 4.1.2)
+        // Confirm dialog: the jimu-ui Modal family, the same one the help guide uses.
         if (this.state.showConfirmDialog.show) {
-            children.push(jsx('div', {
+            children.push(jsx(Modal, {
                 key: 'confirm-dialog',
-                role: 'alertdialog',
-                'aria-modal': 'true',
-                'aria-labelledby': 'confirm-dialog-title',
-                'aria-describedby': 'confirm-dialog-message',
-                style: { padding: '12px', background: '#f8f9fa', border: '2px solid #0079c1', borderRadius: '5px' },
+                isOpen: true,
+                centered: true,
+                size: 'sm',
+                toggle: this.hideConfirmDialog,
                 children: [
-                    jsx('div', {
-                        key: 'confirm-title',
-                        id: 'confirm-dialog-title',
-                        style: { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', border: 0 },
-                        children: __t("confirmationRequired")
-                    }),
-                    jsx('div', {
-                        key: 'confirm-message',
-                        id: 'confirm-dialog-message',
-                        style: { marginBottom: '10px', fontWeight: '600', fontSize: '13px', color: '#1a1a1a', lineHeight: '1.4' },
-                        children: this.state.showConfirmDialog.message
-                    }),
-                    jsx('div', {
+                    jsx(ModalHeader, { key: 'confirm-title', toggle: this.hideConfirmDialog, children: __t("confirmationRequired") }),
+                    jsx(ModalBody, { key: 'confirm-message', children: this.state.showConfirmDialog.message }),
+                    jsx(ModalFooter, {
                         key: 'confirm-buttons',
-                        style: { display: 'flex', gap: '6px' },
                         children: [
                             jsx(Button, {
                                 key: 'yes',
@@ -5857,17 +5514,17 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         // -- Partition + reorder into a sensible flow --------------------------------
         // 1. Header / map / layer status
-        // 2. FIND FEATURES — address search, drawing tools
-        // 3. CONFIGURE OUTPUT — label type, format & font, partial sheet, options
-        // 4. PREVIEW & EXPORT — live preview, action buttons
-        // 5. Overlays (toast message, confirm dialog) stay last
+        // 2. FIND FEATURES: address search, drawing tools, parcel selection
+        // 3. CONFIGURE OUTPUT: format and font, partial sheet, options
+        // 4. PREVIEW & EXPORT: review list, live preview, action buttons
+        // 5. Overlays (live region, message, confirm dialog) stay last
         const partitioned: { header: any[]; find: any[]; configure: any[]; exportPart: any[]; overlay: any[] } = {
             header: [], find: [], configure: [], exportPart: [], overlay: []
         };
         const FIND_KEYS = new Set(SELECTION_ORDER);
         const CONFIGURE_KEYS = new Set(['output-settings', 'start-position']);
         const EXPORT_KEYS = new Set(['review-list', 'preview-panel', 'action-buttons']);
-        const OVERLAY_KEYS = new Set(['user-message', 'confirm-dialog']);
+        const OVERLAY_KEYS = new Set(['live-region', 'user-message', 'confirm-dialog']);
 
         for (const c of children) {
             const k = (c && (c as any).key) || '';
@@ -5902,9 +5559,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                background: tokens.bgSubtle,
+                background: tokens.background,
                 overflow: 'hidden',
-                fontFamily: tokens.fontStack,
                 color: tokens.text
             },
             className: 'jimu-widget widget-mailing-labels',
@@ -5918,7 +5574,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 }),
                 jsx('div', {
                     key: 'export-footer',
-                    style: { flex: '0 0 auto', paddingTop: '8px', background: tokens.bgSubtle },
+                    style: { flex: '0 0 auto', paddingTop: '8px', background: tokens.background },
                     children: ordered.filter(item => item.key === 'action-buttons')
                 })
             ]
