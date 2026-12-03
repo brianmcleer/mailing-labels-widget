@@ -2,6 +2,12 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.8.1 (2026-12-03)
+
+### Fixed
+
+- Security: `dompurify`, which `jspdf` brings in, is locked at 3.5.1 in `pnpm-lock.yaml` (was 3.4.17). Clears Dependabot alert GHSA-qm7q-q8h9-jg8q, which affects versions before 3.4.18. No widget code changed.
+
 ## 1.8.0 (2026-12-03)
 
 ### Added
