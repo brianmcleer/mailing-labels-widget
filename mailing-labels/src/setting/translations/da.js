@@ -411,7 +411,7 @@ System.register([], function (e) {
         help: "Hjælp",
         close: "Luk",
         refresh: "Opdatér",
-        configure: "Konfigurér",
+        configure: "Indstil",
         generate: "Generér",
         clear: "Ryd",
         select: "Vælg",

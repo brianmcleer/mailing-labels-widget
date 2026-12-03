@@ -425,7 +425,7 @@ System.register([], function (e) {
         disconnected: "Desligado",
         loading: "A carregar...",
         ready: "Pronto",
-        processing: "A processar...",
+        processing: "Processando...",
         complete: "Completo",
         failed: "Falhou",
         filename: "Nome do arquivo",

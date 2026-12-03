@@ -411,7 +411,7 @@ System.register([], function (e) {
         help: "Aide",
         close: "Fermer",
         refresh: "Actualiser",
-        configure: "Configurer",
+        configure: "Configuration",
         generate: "Générer",
         clear: "Effacer",
         select: "Sélectionner",

@@ -455,14 +455,14 @@
       },
       "locales": {
         "ar": {
-          "file": "7648012a6317",
+          "file": "42a322b63c62",
           "counts": {
-            "esri": 69,
+            "esri": 65,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -772,10 +772,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "المدينة",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "اسم المدينة أو المدينة",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "الدولة/المقاطعة",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "الدولة أو المقاطعة أو المنطقة",
@@ -791,6 +801,11 @@
               "t": "ZIP code or postal code",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "البلد",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "اسم البلد (اختياري)",
@@ -1112,10 +1127,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "تجهيز...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "ألغيت",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "تولد على {date}",
@@ -1686,11 +1711,6 @@
               "t": "العلامات المطبوعة",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "العمل...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "تحميل صندوق PDF للعلامات",
@@ -2340,14 +2360,14 @@
           }
         },
         "bg": {
-          "file": "aa1513517e6a",
+          "file": "5495725d6297",
           "counts": {
-            "esri": 68,
-            "esri-check": 4,
+            "esri": 67,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -2657,10 +2677,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Град",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Име на града или града",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Държава/провинция",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Държава, провинция или регион",
@@ -2676,6 +2706,11 @@
               "t": "Код по ZIP или пощенски код",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Държава",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Наименование на държавата (по избор)",
@@ -2997,10 +3032,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Обработване...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Отказан",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Ретрия",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Генерирани на {date}",
@@ -3571,11 +3616,6 @@
               "t": "Печат на етикети",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Работя...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Изтегляне на PDF на етикетите",
@@ -4225,14 +4265,14 @@
           }
         },
         "bs": {
-          "file": "979c88d4bdec",
+          "file": "22783f990cbf",
           "counts": {
-            "esri": 69,
-            "esri-check": 2,
+            "esri": 64,
+            "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 366,
+            "machine": 370,
             "stale": 0,
             "missing": 9
           },
@@ -4532,10 +4572,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Stanje/pokrajina",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Država, pokrajina ili regija",
@@ -4551,6 +4601,11 @@
               "t": "Zip kod ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ime države (opcionalno)",
@@ -4862,10 +4917,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Obrađujem...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Otkazano",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Pokusaj ponovo",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "lastUpdated": {
               "t": "Zadnji put osvježeno: {time}",
@@ -5421,11 +5486,6 @@
               "t": "Štampaj oznake",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Radim...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Preuzmite PDF oznake",
@@ -6070,14 +6130,14 @@
           }
         },
         "ca": {
-          "file": "5f37d721d6d5",
+          "file": "b637be7db4f1",
           "counts": {
-            "esri": 65,
+            "esri": 61,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 377,
+            "machine": 381,
             "stale": 0,
             "missing": 0
           },
@@ -6387,10 +6447,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ciutat",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ciutat o nom de ciutat",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Estat/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Estat, província o regió",
@@ -6406,6 +6476,11 @@
               "t": "Codi ZIP o codi postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nom del país (opcional)",
@@ -6727,6 +6802,11 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Està processant...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "error": {
               "t": "Error",
               "src": "machine",
@@ -6736,6 +6816,11 @@
               "t": "Cancel· lat",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Reintenta",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generat en {date}",
@@ -7311,11 +7396,6 @@
               "t": "Imprimeix etiquetes",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Processant...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Descarrega un PDF de les etiquetes",
@@ -7970,14 +8050,14 @@
           }
         },
         "cs": {
-          "file": "c447b88007d3",
+          "file": "01ca639b380b",
           "counts": {
-            "esri": 69,
+            "esri": 64,
             "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 380,
             "stale": 0,
             "missing": 0
           },
@@ -8287,10 +8367,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Město",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Název města nebo města",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Stát / provincie",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Stát, provincie nebo region",
@@ -8306,6 +8396,11 @@
               "t": "Kód ZIP nebo poštovní směrovací číslo",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Země",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Název země (nepovinné)",
@@ -8627,10 +8722,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Zpracování...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Zrušeno",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Znovu",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generované {date}",
@@ -9062,6 +9167,11 @@
               "src": "machine",
               "h": "188e90f3c2d2"
             },
+            "start": {
+              "t": "Start",
+              "src": "machine",
+              "h": "952f375412e8"
+            },
             "clickASlotToChooseWhere": {
               "t": "Klikněte na slot pro výběr, kde začít",
               "src": "machine",
@@ -9206,11 +9316,6 @@
               "t": "Tisk štítků",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Práce...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Stáhnout PDF štítků",
@@ -9860,14 +9965,14 @@
           }
         },
         "da": {
-          "file": "0ca803f783b0",
+          "file": "f1a53e1bc3ae",
           "counts": {
-            "esri": 62,
-            "esri-check": 4,
+            "esri": 57,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 380,
+            "machine": 384,
             "stale": 0,
             "missing": 0
           },
@@ -10182,10 +10287,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "By",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Navn på by eller by",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Staten / provinsen",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Stat, provins eller region",
@@ -10201,6 +10316,11 @@
               "t": "ZIP-kode eller postnummer",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landenavn (valgfrit)",
@@ -10522,10 +10642,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Behandler...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Annulleret",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Prøv igen",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Genereret på {date}",
@@ -11111,11 +11241,6 @@
               "t": "Udskriv etiketter",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Arbejde...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Download en PDF af etiketterne",
@@ -11775,14 +11900,14 @@
           }
         },
         "de": {
-          "file": "4a018a35ad67",
+          "file": "030db68ee47b",
           "counts": {
-            "esri": 65,
-            "esri-check": 3,
+            "esri": 62,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 378,
+            "machine": 382,
             "stale": 0,
             "missing": 0
           },
@@ -12092,10 +12217,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Stadt",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ortsname",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Staat/Provinz",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Staat, Provinz oder Region",
@@ -12111,6 +12246,11 @@
               "t": "ZIP-Code oder Postleitzahl",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Name des Landes (fakultativ)",
@@ -12432,10 +12572,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Verarbeitung ...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Storniert",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Versuch",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Erzeugt am {date}",
@@ -13021,11 +13171,6 @@
               "t": "Drucketiketten",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Arbeit ...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Laden Sie ein PDF der Labels herunter",
@@ -13680,14 +13825,14 @@
           }
         },
         "el": {
-          "file": "5f1f8c3151a3",
+          "file": "2e42b3958bf3",
           "counts": {
-            "esri": 68,
+            "esri": 64,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -13997,10 +14142,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Πόλη",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Όνομα πόλης ή πόλης",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Κράτος/Επαρχία",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Κράτος, επαρχία ή περιφέρεια",
@@ -14016,6 +14171,11 @@
               "t": "Κωδικός ZIP ή ταχυδρομικός κωδικός",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Χώρες",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Όνομα χώρας (προαιρετικό)",
@@ -14337,10 +14497,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Επεξεργασία...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Ακύρωση",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Επανάληψη",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Δημιουργία {date}",
@@ -14911,11 +15081,6 @@
               "t": "Εκτύπωση ετικετών",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Δουλεύοντας...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Κατεβάστε ένα PDF των ετικετών",
@@ -15565,14 +15730,14 @@
           }
         },
         "es": {
-          "file": "d79aa8b8b248",
+          "file": "5ea1b26c7d47",
           "counts": {
-            "esri": 70,
+            "esri": 66,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -15882,10 +16047,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ciudad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ciudad o nombre de ciudad",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "State/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Estado, provincia o región",
@@ -15901,6 +16076,11 @@
               "t": "Código postal o código postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nombre del país (opcional)",
@@ -16222,6 +16402,11 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Procesando...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "error": {
               "t": "Error",
               "src": "machine",
@@ -16231,6 +16416,11 @@
               "t": "Cancelada",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generado en {date}",
@@ -16801,11 +16991,6 @@
               "t": "Etiquetas de impresión",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Trabajando...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Descargar un PDF de las etiquetas",
@@ -17455,14 +17640,14 @@
           }
         },
         "et": {
-          "file": "0b16afe4498a",
+          "file": "70f6e5119e51",
           "counts": {
-            "esri": 64,
-            "esri-check": 8,
+            "esri": 62,
+            "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -17772,10 +17957,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Linna või linna nimi",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Riik/provints",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Riik, provints või piirkond",
@@ -17791,6 +17986,11 @@
               "t": "Sihtnumber või sihtnumber",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Riik",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Riigi nimi (valikuline)",
@@ -18112,10 +18312,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Töötlemine...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Tühistatud",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Loodud {date}",
@@ -18686,11 +18896,6 @@
               "t": "Siltide trükkimine",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Töötan...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Laadi alla pealdiste PDF",
@@ -19340,14 +19545,14 @@
           }
         },
         "fi": {
-          "file": "53cc2a03906e",
+          "file": "52ae5bf03d93",
           "counts": {
-            "esri": 71,
+            "esri": 67,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -19657,10 +19862,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Kaupunki",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Kaupungin tai kaupungin nimi",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Valtio/Vankila",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Valtio, maakunta tai alue",
@@ -19676,6 +19891,11 @@
               "t": "Postinumero",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Maa",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Maan nimi (vapaaehtoinen)",
@@ -19997,10 +20217,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Käsittely...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Peruttu",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Uudelleen",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Luotu {date}",
@@ -20571,11 +20801,6 @@
               "t": "Tulostustarrat",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Työ...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Lataa etiketeistä PDF",
@@ -21225,14 +21450,14 @@
           }
         },
         "fr": {
-          "file": "2875d787e2e1",
+          "file": "11d2165481df",
           "counts": {
-            "esri": 64,
-            "esri-check": 3,
+            "esri": 62,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 379,
+            "machine": 383,
             "stale": 0,
             "missing": 0
           },
@@ -21547,10 +21772,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ville",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nom de la ville",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "État/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "État, province ou région",
@@ -21566,6 +21801,11 @@
               "t": "Code ZIP ou code postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Pays",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nom du pays (facultatif)",
@@ -21887,10 +22127,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Traitement...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Annulé",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Réessayer",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Produit {date}",
@@ -22471,11 +22721,6 @@
               "t": "Imprimer les étiquettes",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Travailler...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Télécharger un PDF des étiquettes",
@@ -23135,14 +23380,14 @@
           }
         },
         "he": {
-          "file": "a99ec71af964",
+          "file": "df8e6ec16d7d",
           "counts": {
-            "esri": 69,
+            "esri": 65,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -23452,10 +23697,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "העיר City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "עיר או שם עיר",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "המדינה/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "מדינה, מחוז או אזור",
@@ -23471,6 +23726,11 @@
               "t": "קוד ZIP או קוד דואר",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "מדינה",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "שם המדינה (אופציונלי)",
@@ -23792,10 +24052,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "עיבוד...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "בוטלה",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "נוצר על {date}",
@@ -24366,11 +24636,6 @@
               "t": "תוויות הדפסה",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "עבודה...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "הורד PDF של התווית",
@@ -25020,14 +25285,14 @@
           }
         },
         "hr": {
-          "file": "7d04001bb230",
+          "file": "349746df0bc2",
           "counts": {
-            "esri": 69,
-            "esri-check": 2,
+            "esri": 64,
+            "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 1
           },
@@ -25337,10 +25602,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Država/porijeklo",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Država, pokrajina ili regija",
@@ -25356,6 +25631,11 @@
               "t": "ZIP oznaka ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Naziv države (nije obvezno)",
@@ -25677,10 +25957,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Obrađujem...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Otkazano",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Pokusaj ponovo",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generirano na {date}",
@@ -26251,11 +26541,6 @@
               "t": "Ispiši oznake",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Radim...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Preuzmite PDF oznake",
@@ -26905,14 +27190,14 @@
           }
         },
         "hu": {
-          "file": "499f0e5391bc",
+          "file": "267eef628b4c",
           "counts": {
-            "esri": 69,
-            "esri-check": 2,
+            "esri": 64,
+            "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -27222,10 +27507,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Város",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Város vagy város neve",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Állam / tartomány",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Állam, tartomány vagy régió",
@@ -27241,6 +27536,11 @@
               "t": "ZIP-kód vagy postai irányítószám",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Ország",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ország neve (nem kötelező)",
@@ -27562,10 +27862,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Feldolgozás...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Törölve",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Újratöltés",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generált {date}",
@@ -28141,11 +28451,6 @@
               "t": "Címkék nyomtatása",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Dolgozni...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Letöltés PDF a címkék",
@@ -28795,14 +29100,14 @@
           }
         },
         "id": {
-          "file": "c59038b88805",
+          "file": "2c450989ff4d",
           "counts": {
-            "esri": 64,
-            "esri-check": 5,
+            "esri": 61,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 377,
+            "machine": 381,
             "stale": 0,
             "missing": 0
           },
@@ -29112,10 +29417,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Kota",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Kota atau nama kota",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Negara / Provinsi",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Negara, provinsi, atau wilayah",
@@ -29131,6 +29446,11 @@
               "t": "Kode ZIP atau kode pos",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Negara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nama negara (opsional)",
@@ -29452,10 +29772,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Proses...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Dibatalkan",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Coba lagi",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Dihasilkan pada {date}",
@@ -30031,11 +30361,6 @@
               "t": "Cetak label",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Bekerja...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Unduh sebuah PDF dari label",
@@ -30695,14 +31020,14 @@
           }
         },
         "it": {
-          "file": "7913c1301667",
+          "file": "059e52125968",
           "counts": {
-            "esri": 68,
-            "esri-check": 2,
+            "esri": 62,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 376,
+            "machine": 380,
             "stale": 0,
             "missing": 0
           },
@@ -31012,10 +31337,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Città",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nome città o città",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Stato/Provincia",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Stato, provincia o regione",
@@ -31031,6 +31366,11 @@
               "t": "Codice ZIP o codice postale",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Paese",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome paese (opzionale)",
@@ -31352,10 +31692,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Elaborazione...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Annullamento",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generato su {date}",
@@ -31931,11 +32281,6 @@
               "t": "Etichette di stampa",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Lavorare...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Scarica un PDF delle etichette",
@@ -32590,14 +32935,14 @@
           }
         },
         "ja": {
-          "file": "cb8c6301461e",
+          "file": "5a6679e03f61",
           "counts": {
-            "esri": 69,
+            "esri": 65,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -32907,10 +33252,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "シティ",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "市町村名",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "都道府県/都道府県",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "州、州、または地域",
@@ -32926,6 +33281,11 @@
               "t": "ZIPコードまたは郵便番号",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "カントリー",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "国名(任意)",
@@ -33247,10 +33607,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "加工...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "キャンセル",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "リトリート",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "生成される {date}",
@@ -33821,11 +34191,6 @@
               "t": "プリントラベル",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "働く...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "ラベルのPDFをダウンロード",
@@ -34475,14 +34840,14 @@
           }
         },
         "ko": {
-          "file": "66efb6d51014",
+          "file": "8df347fb0ecf",
           "counts": {
-            "esri": 68,
-            "esri-check": 4,
+            "esri": 63,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -34792,10 +35157,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "(주)",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "도시 또는 도시 이름",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "주/지방",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "국가, 지방, 또는 지역",
@@ -34811,6 +35186,11 @@
               "t": "ZIP 코드 또는 우편 번호",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "이름 *",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "국가 이름 (선택)",
@@ -35132,10 +35512,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "기타...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "이름 *",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "이름 *",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "관련 기사 {date}",
@@ -35706,11 +36096,6 @@
               "t": "인쇄 라벨",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "작업 ...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "라벨의 PDF 다운로드",
@@ -36360,14 +36745,14 @@
           }
         },
         "lt": {
-          "file": "741958b5c181",
+          "file": "5f66831fc209",
           "counts": {
-            "esri": 67,
-            "esri-check": 5,
+            "esri": 64,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -36677,10 +37062,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Miestas",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Miesto arba miesto pavadinimas",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Valstybė / provincija",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Valstybė, provincija arba regionas",
@@ -36696,6 +37091,11 @@
               "t": "ZIP kodas arba pašto kodas",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Šalis",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Šalies pavadinimas (neprivaloma)",
@@ -37017,10 +37417,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Apdorojama...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Atšauktas",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Pakartoti",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Sugeneruotas {date}",
@@ -37591,11 +38001,6 @@
               "t": "Spausdinimo etiketės",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Darbas...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Atsisiųskite etikečių PDF",
@@ -38245,14 +38650,14 @@
           }
         },
         "lv": {
-          "file": "2b70b56fabb1",
+          "file": "e400c28fc353",
           "counts": {
-            "esri": 68,
-            "esri-check": 4,
+            "esri": 65,
+            "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -38562,10 +38967,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Pilsēta",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Pilsēta vai pilsēta",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Valsts/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Valsts, province vai reģions",
@@ -38581,6 +38996,11 @@
               "t": "ZIP kods vai pasta indekss",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Valsts",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Valsts nosaukums (nav obligāti)",
@@ -38902,10 +39322,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Apstrāde...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Atcelts",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Mēģināt vēlreiz",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Ģenerēts {date}",
@@ -39476,11 +39906,6 @@
               "t": "Drukas birkas",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Strādā...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Lejupielādēt PDF etiķetes",
@@ -40130,14 +40555,14 @@
           }
         },
         "no": {
-          "file": "ebe97a79f0fd",
+          "file": "7f8069d26728",
           "counts": {
-            "esri": 59,
-            "esri-check": 6,
+            "esri": 56,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 381,
+            "machine": 385,
             "stale": 0,
             "missing": 0
           },
@@ -40452,10 +40877,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Byen",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "By eller bynavn",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Stat/provins",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Stat, provins eller region",
@@ -40471,6 +40906,11 @@
               "t": "postnummer eller postnummer",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landnavn (valgfritt)",
@@ -40792,10 +41232,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Behandler...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Avlyst",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Prøv på nytt",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generert på {date}",
@@ -41381,11 +41831,6 @@
               "t": "Skriv ut etiketter",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Jobber...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Last ned en PDF av etikettene",
@@ -42050,14 +42495,14 @@
           }
         },
         "nl": {
-          "file": "93ae6b888831",
+          "file": "846c2d09ea45",
           "counts": {
-            "esri": 63,
+            "esri": 59,
             "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 377,
+            "machine": 381,
             "stale": 0,
             "missing": 0
           },
@@ -42367,10 +42812,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Stad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Naam van de stad of stad",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Staat/Provincie",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Staat, provincie of regio",
@@ -42386,6 +42841,11 @@
               "t": "ZIP-code of postcode",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landnaam (facultatief)",
@@ -42707,10 +43167,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Verwerken...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Geannuleerd",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Opnieuw proberen",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Aangemaakt op {date}",
@@ -43291,11 +43761,6 @@
               "t": "Etiketten afdrukken",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Werken...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Download een PDF van de labels",
@@ -43950,14 +44415,14 @@
           }
         },
         "pl": {
-          "file": "262af1a57713",
+          "file": "9f04d2680c27",
           "counts": {
-            "esri": 66,
-            "esri-check": 5,
+            "esri": 60,
+            "esri-check": 7,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -44267,10 +44732,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Miasto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nazwa miasta",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Państwo / prowincja",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Państwo, prowincja lub region",
@@ -44286,6 +44761,11 @@
               "t": "Kod ZIP lub kod pocztowy",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Kraj",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nazwa kraju (nieobowiązkowo)",
@@ -44607,10 +45087,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Przetwarzanie...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Anulowane",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generowane na {date}",
@@ -45181,11 +45671,6 @@
               "t": "Drukuj etykiety",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Pracuję...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Pobierz PDF etykiet",
@@ -45840,14 +46325,14 @@
           }
         },
         "pt-br": {
-          "file": "b2fe185c83b9",
+          "file": "75be94df396a",
           "counts": {
-            "esri": 64,
+            "esri": 60,
             "esri-check": 7,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -46157,10 +46642,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Cidade ou nome da cidade",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Estado/Província",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Estado, província ou região",
@@ -46176,6 +46671,11 @@
               "t": "Código postal ou postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome do país (opcional)",
@@ -46497,10 +46997,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Processando...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Cancelado",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Tente novamente.",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Gerado em {date}",
@@ -47076,11 +47586,6 @@
               "t": "Imprimir rótulos",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Trabalhando...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Baixe um PDF dos rótulos.",
@@ -47730,14 +48235,14 @@
           }
         },
         "pt-pt": {
-          "file": "009783b27752",
+          "file": "961c9c3165ca",
           "counts": {
-            "esri": 69,
+            "esri": 65,
             "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -48047,10 +48552,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nome da cidade ou cidade",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Estado/Província",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Estado, província ou região",
@@ -48066,6 +48581,11 @@
               "t": "Código postal ou postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome do país (facultativo)",
@@ -48387,10 +48907,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Processando...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Cancelado",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Repetir",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Gerado em {date}",
@@ -48966,11 +49496,6 @@
               "t": "Imprimir rótulos",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "A trabalhar...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Baixar um PDF dos rótulos",
@@ -49620,14 +50145,14 @@
           }
         },
         "ro": {
-          "file": "853334febc9c",
+          "file": "bd2a9dc6af5c",
           "counts": {
-            "esri": 65,
+            "esri": 61,
             "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -49937,10 +50462,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Oraș",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Numele orașului sau al orașului",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Stat/Provincie",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Stat, provincie sau regiune",
@@ -49956,6 +50491,11 @@
               "t": "Codul ZIP sau codul poștal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Țara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Denumirea țării (opțional)",
@@ -50277,10 +50817,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Procesare...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Anulat",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Remetrie",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generate pe {date}",
@@ -50856,11 +51406,6 @@
               "t": "Etichete de imprimare",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Lucrez...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Descărcați un PDF al etichetelor",
@@ -51510,14 +52055,14 @@
           }
         },
         "ru": {
-          "file": "8206f130b33c",
+          "file": "d09f9a582eb9",
           "counts": {
-            "esri": 65,
-            "esri-check": 7,
+            "esri": 62,
+            "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -51827,10 +52372,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Город",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Город или название города",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Государство/провинция",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Штат, провинция или регион",
@@ -51846,6 +52401,11 @@
               "t": "почтовый индекс или почтовый код",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Страна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Название страны (факультативно)",
@@ -52167,10 +52727,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Обработка...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "отменено",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "повторять",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "сгенерированный на {date}",
@@ -52741,11 +53311,6 @@
               "t": "Печать этикеток",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Работать...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Скачать PDF этикетки",
@@ -53395,14 +53960,14 @@
           }
         },
         "sk": {
-          "file": "30a56b1c58d8",
+          "file": "02a9a6cf9324",
           "counts": {
-            "esri": 67,
+            "esri": 63,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -53712,10 +54277,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Názov mesta alebo mesta",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Štát/provincia",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Štát, provincia alebo región",
@@ -53731,6 +54306,11 @@
               "t": "Kód ZIP alebo PSČ",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Krajina",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Názov krajiny (nepovinné)",
@@ -54052,10 +54632,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Spracovanie...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Zrušené",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Obnovenie",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generované {date}",
@@ -54626,11 +55216,6 @@
               "t": "Vytlačiť štítky",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Pracujem...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Stiahnuť PDF štítkov",
@@ -55285,14 +55870,14 @@
           }
         },
         "sl": {
-          "file": "6d64d232f4a9",
+          "file": "f6401d2e8eab",
           "counts": {
-            "esri": 70,
-            "esri-check": 1,
+            "esri": 67,
+            "esri-check": 0,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 375,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -55602,10 +56187,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ime mesta ali mesta",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Država/provinca",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Država, provinca ali regija",
@@ -55621,6 +56216,11 @@
               "t": "Koda ZIP ali poštna koda",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ime države (neobvezno)",
@@ -55942,10 +56542,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Obdelava...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Preklicano",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Poskusi znova",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Ustvari v {date}",
@@ -56516,11 +57126,6 @@
               "t": "Natisni nalepke",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Delam...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Prenesi PDF oznak",
@@ -57175,14 +57780,14 @@
           }
         },
         "sr": {
-          "file": "babb3145345f",
+          "file": "193616cd43af",
           "counts": {
-            "esri": 67,
+            "esri": 63,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 2
           },
@@ -57492,10 +58097,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Država/pokrajina",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Država, provincija ili region",
@@ -57511,6 +58126,11 @@
               "t": "ZIP kod ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Zemlja",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Seosko ime (opcionalno)",
@@ -57822,10 +58442,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Obrada...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Otkazano",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "-Pokušaj ponovo.",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Generisano na {date}",
@@ -58396,11 +59026,6 @@
               "t": "Štampaj nalepnice",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Radim...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Preuzmite PDF oznake",
@@ -59060,14 +59685,14 @@
           }
         },
         "sv": {
-          "file": "8da5841efda6",
+          "file": "5bfb2cd500e4",
           "counts": {
-            "esri": 64,
-            "esri-check": 4,
+            "esri": 62,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 378,
+            "machine": 382,
             "stale": 0,
             "missing": 0
           },
@@ -59377,10 +60002,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Staden City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Stad eller stadsnamn",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "State/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "stat, provins eller region",
@@ -59396,6 +60031,11 @@
               "t": "ZIP-kod eller postkod",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Landet",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landsnamn (valfritt)",
@@ -59717,10 +60357,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Processing...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Avbokad",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Genererad på {date}",
@@ -60301,11 +60951,6 @@
               "t": "Print etiketter",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Arbetar...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Ladda ner en PDF av etiketterna",
@@ -60965,14 +61610,14 @@
           }
         },
         "th": {
-          "file": "2994f020f460",
+          "file": "4755785ef6b2",
           "counts": {
-            "esri": 69,
-            "esri-check": 3,
+            "esri": 66,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -61282,10 +61927,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "เมือง",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "เมืองหรือชื่อเมือง",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "สถานะ/ โพรวินซ์",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "รัฐ จังหวัด หรือภูมิภาค",
@@ -61301,6 +61956,11 @@
               "t": "รหัส ZIP หรือรหัสไปรษณีย์",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "ประเทศ",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "ชื่อประเทศ (ตัวเลือกเพิ่มเติม)",
@@ -61622,10 +62282,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "กําลังประมวลผล...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "ยกเลิก",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "ลองใหม่",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "สร้างเมื่อ {date}",
@@ -62196,11 +62866,6 @@
               "t": "ฉลากการพิมพ์",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "ทํางาน...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "ดาวน์โหลด PDF ของป้าย",
@@ -62850,14 +63515,14 @@
           }
         },
         "tr": {
-          "file": "1e4cfb0e3acd",
+          "file": "ba392c5f003e",
           "counts": {
-            "esri": 65,
-            "esri-check": 7,
+            "esri": 59,
+            "esri-check": 9,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -63167,10 +63832,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Şehir Şehri",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Şehir veya şehir adı",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Devlet/Province",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Devlet, eyalet veya bölge",
@@ -63186,6 +63861,11 @@
               "t": "ZIP kodu veya posta kodu",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Ülke Ülke Ülke Ülke Ülke",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ülke adı (optional)",
@@ -63507,10 +64187,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "İşleme...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Cancelled",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Retry",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Genrated on {date}",
@@ -64081,11 +64771,6 @@
               "t": "Baskı etiketleri",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Çalışma...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Etiketlerin PDF'sini indirin",
@@ -64735,14 +65420,14 @@
           }
         },
         "zh-cn": {
-          "file": "5d0bee17d80c",
+          "file": "7321c79c34ff",
           "counts": {
-            "esri": 67,
-            "esri-check": 5,
+            "esri": 64,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -65052,10 +65737,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或城镇名称",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "州/省",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "州、省或地区",
@@ -65071,6 +65766,11 @@
               "t": "ZIP 代码或邮政编码",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "国家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "国家名称( 可选)",
@@ -65392,10 +66092,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "正在处理...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "已取消",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "重试",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "生成于 {date}",
@@ -65966,11 +66676,6 @@
               "t": "打印标签",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "工作时...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "下载标签的 PDF",
@@ -66620,14 +67325,14 @@
           }
         },
         "uk": {
-          "file": "cf82329d0816",
+          "file": "9a54a6b7d708",
           "counts": {
-            "esri": 68,
+            "esri": 64,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 378,
             "stale": 0,
             "missing": 0
           },
@@ -66937,10 +67642,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Місто",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Назва міста або місто",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Стан/Провінце",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Стан, провінція або область",
@@ -66956,6 +67671,11 @@
               "t": "Поштовий індекс або поштовий індекс",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Країна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Назва країни (необов'язково)",
@@ -67277,10 +67997,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Переробка ...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Скасування",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "птиця",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Генерація {date}",
@@ -67851,11 +68581,6 @@
               "t": "Друк етикеток",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Робота",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Завантажити PDF етикеток",
@@ -68505,14 +69230,14 @@
           }
         },
         "vi": {
-          "file": "539440a189ed",
+          "file": "cb2bb5f62057",
           "counts": {
-            "esri": 67,
+            "esri": 62,
             "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -68707,6 +69432,11 @@
               "src": "machine",
               "h": "f7778acb8908"
             },
+            "parcelUnit_feet": {
+              "t": "Chân",
+              "src": "machine",
+              "h": "7037c84e3199"
+            },
             "helpParcelSearch1": {
               "t": "Trong Tìm gói, nhập giá trị đầy đủ cho trường hiển thị, sau đó nhấn chuột tìm gói. Chọn một gói tương tự trong danh sách.",
               "src": "machine",
@@ -68822,10 +69552,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Thành phố",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Thành phố hay thị trấn tên",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "Tình trạng/ Bảo vệ",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "Tình trạng, tỉnh hoặc vùng",
@@ -68841,6 +69581,11 @@
               "t": "Mã ZIP hoặc mã bưu điện",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Nước",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Tên nước (tùy chọn)",
@@ -69162,10 +69907,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "Đang xử lý...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "Đã hủy",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "Thử lại",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "Tạo ra {date}",
@@ -69736,11 +70491,6 @@
               "t": "In nhãn",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "Làm việc...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "Tải về PDF của các nhãn",
@@ -70390,14 +71140,14 @@
           }
         },
         "zh-hk": {
-          "file": "d9648b73e544",
+          "file": "9b499cefb33b",
           "counts": {
-            "esri": 69,
-            "esri-check": 3,
+            "esri": 65,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -70707,10 +71457,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或鎮名",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "州/省",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "州、省或州",
@@ -70726,6 +71486,11 @@
               "t": "ZIP 代碼或邮政代碼",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "國家名稱( 可選擇的)",
@@ -71047,10 +71812,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "處理中...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "已取消",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "重試",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "產生於 {date}",
@@ -71397,6 +72172,11 @@
               "src": "machine",
               "h": "8ad08f037135"
             },
+            "owner": {
+              "t": "所有者",
+              "src": "machine",
+              "h": "89ff31225c5f"
+            },
             "usePhysicalPropertyAddresses": {
               "t": "使用物理屬性地址",
               "src": "machine",
@@ -71621,11 +72401,6 @@
               "t": "列印標籤",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "工作...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "下載標籤的 PDF",
@@ -72275,14 +73050,14 @@
           }
         },
         "zh-tw": {
-          "file": "d9648b73e544",
+          "file": "9b499cefb33b",
           "counts": {
-            "esri": 69,
-            "esri-check": 3,
+            "esri": 65,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 374,
+            "machine": 379,
             "stale": 0,
             "missing": 0
           },
@@ -72592,10 +73367,20 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或鎮名",
               "src": "machine",
               "h": "6c89aa32b589"
+            },
+            "stateField": {
+              "t": "州/省",
+              "src": "machine",
+              "h": "8b19f8409876"
             },
             "stateFieldDescription": {
               "t": "州、省或州",
@@ -72611,6 +73396,11 @@
               "t": "ZIP 代碼或邮政代碼",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "國家名稱( 可選擇的)",
@@ -72932,10 +73722,20 @@
               "src": "machine",
               "h": "20c7c5522fc2"
             },
+            "processing": {
+              "t": "處理中...",
+              "src": "machine",
+              "h": "272bc02ec508"
+            },
             "cancelled": {
               "t": "已取消",
               "src": "machine",
               "h": "a1bf92eff40d"
+            },
+            "retry": {
+              "t": "重試",
+              "src": "machine",
+              "h": "9f5cd8a2e880"
             },
             "generatedOn": {
               "t": "產生於 {date}",
@@ -73282,6 +74082,11 @@
               "src": "machine",
               "h": "8ad08f037135"
             },
+            "owner": {
+              "t": "所有者",
+              "src": "machine",
+              "h": "89ff31225c5f"
+            },
             "usePhysicalPropertyAddresses": {
               "t": "使用物理屬性地址",
               "src": "machine",
@@ -73506,11 +74311,6 @@
               "t": "列印標籤",
               "src": "machine",
               "h": "e9f4c149626c"
-            },
-            "working": {
-              "t": "工作...",
-              "src": "machine",
-              "h": "13b7bfcac438"
             },
             "downloadAPdfOfTheLabels": {
               "t": "下載標籤的 PDF",
@@ -74689,14 +75489,14 @@
       },
       "locales": {
         "ar": {
-          "file": "5416b31fe6d8",
+          "file": "a94ecc629faa",
           "counts": {
-            "esri": 80,
-            "esri-check": 2,
+            "esri": 72,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 432,
+            "machine": 438,
             "stale": 0,
             "missing": 7
           },
@@ -74846,10 +75646,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "المدينة",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP Code",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "البلد",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Company",
@@ -75141,6 +75951,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "المدينة",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "اسم المدينة أو المدينة",
               "src": "machine",
@@ -75160,6 +75975,11 @@
               "t": "ZIP code or postal code",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "البلد",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "اسم البلد (اختياري)",
@@ -76461,6 +77281,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "الثقة",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Enabled",
               "src": "machine",
@@ -76490,6 +77315,11 @@
               "t": "جاهز",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "تجهيز...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "الاسم",
@@ -76864,14 +77694,14 @@
           }
         },
         "bg": {
-          "file": "e3ec281e7ded",
+          "file": "0909a79ee0e4",
           "counts": {
-            "esri": 83,
+            "esri": 77,
             "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -77021,10 +77851,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Град",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP код",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Държава",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Дружество",
@@ -77316,6 +78156,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Град",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Име на града или града",
               "src": "machine",
@@ -77335,6 +78180,11 @@
               "t": "Код по ZIP или пощенски код",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Държава",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Наименование на държавата (по избор)",
@@ -78636,6 +79486,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Настройване",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Включване",
               "src": "machine",
@@ -78665,6 +79520,11 @@
               "t": "Готови",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Обработване...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Име на файл",
@@ -79024,14 +79884,14 @@
           }
         },
         "bs": {
-          "file": "fa72a2ffb2db",
+          "file": "ad80a6a0136c",
           "counts": {
-            "esri": 84,
-            "esri-check": 1,
+            "esri": 79,
+            "esri-check": 0,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 426,
+            "machine": 432,
             "stale": 0,
             "missing": 10
           },
@@ -79176,10 +80036,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP kod",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Firma:",
@@ -79471,6 +80341,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
@@ -79490,6 +80365,11 @@
               "t": "Zip kod ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ime države (opcionalno)",
@@ -80786,6 +81666,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Podesi",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Uključeno",
               "src": "machine",
@@ -80815,6 +81700,11 @@
               "t": "Spreman",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Obrađujem...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Ime datoteke",
@@ -81169,14 +82059,14 @@
           }
         },
         "ca": {
-          "file": "aaf7bb924846",
+          "file": "55ab7015d6bf",
           "counts": {
-            "esri": 81,
+            "esri": 75,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 432,
+            "machine": 438,
             "stale": 0,
             "missing": 7
           },
@@ -81331,10 +82221,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Ciutat",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Codi ZIPName",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Empresa",
@@ -81626,6 +82526,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ciutat",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ciutat o nom de ciutat",
               "src": "machine",
@@ -81645,6 +82550,11 @@
               "t": "Codi ZIP o codi postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nom del país (opcional)",
@@ -82951,6 +83861,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configura",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Habilitat",
               "src": "machine",
@@ -82980,6 +83895,11 @@
               "t": "Llest",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Està processant...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nom de fitxer",
@@ -83344,14 +84264,14 @@
           }
         },
         "cs": {
-          "file": "9bba084aa05b",
+          "file": "b85e445668ba",
           "counts": {
-            "esri": 81,
-            "esri-check": 2,
+            "esri": 74,
+            "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -83501,10 +84421,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Město",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Kód ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Země",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Společnost",
@@ -83796,6 +84726,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Město",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Název města nebo města",
               "src": "machine",
@@ -83815,6 +84750,11 @@
               "t": "Kód ZIP nebo poštovní směrovací číslo",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Země",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Název země (nepovinné)",
@@ -85121,6 +86061,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Nastavit",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Povoleno",
               "src": "machine",
@@ -85150,6 +86095,11 @@
               "t": "Připraven",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Zpracování...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Název souboru",
@@ -85514,14 +86464,14 @@
           }
         },
         "da": {
-          "file": "532c68579bb1",
+          "file": "09f4b768289f",
           "counts": {
-            "esri": 79,
-            "esri-check": 3,
+            "esri": 71,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 432,
+            "machine": 438,
             "stale": 0,
             "missing": 7
           },
@@ -85671,10 +86621,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "By",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-kode",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Virksomhed",
@@ -85966,6 +86926,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "By",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Navn på by eller by",
               "src": "machine",
@@ -85985,6 +86950,11 @@
               "t": "ZIP-kode eller postnummer",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landenavn (valgfrit)",
@@ -87291,6 +88261,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Indstil",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Aktiveret",
               "src": "machine",
@@ -87320,6 +88295,11 @@
               "t": "Klar",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Behandler...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Filnavn",
@@ -87689,14 +88669,14 @@
           }
         },
         "de": {
-          "file": "9774b8e3e265",
+          "file": "fadbdb0d231f",
           "counts": {
-            "esri": 77,
+            "esri": 72,
             "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 435,
+            "machine": 440,
             "stale": 0,
             "missing": 7
           },
@@ -87846,10 +88826,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Stadt",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-Code",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Unternehmen",
@@ -88146,6 +89136,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Stadt",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ortsname",
               "src": "machine",
@@ -88165,6 +89160,11 @@
               "t": "ZIP-Code oder Postleitzahl",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Name des Landes (fakultativ)",
@@ -89471,6 +90471,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfigurieren",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Aktiviert",
               "src": "machine",
@@ -89500,6 +90505,11 @@
               "t": "Fertig",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Verarbeitung ...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Dateiname",
@@ -89746,11 +90756,6 @@
               "src": "machine",
               "h": "85b4016d27dc"
             },
-            "uiShowHelpGuide": {
-              "t": "Show Help Guide",
-              "src": "machine",
-              "h": "03e9f0b81336"
-            },
             "layerId": {
               "t": "Schicht {id}",
               "src": "machine",
@@ -89879,14 +90884,14 @@
           }
         },
         "el": {
-          "file": "362007c884fa",
+          "file": "a0bad76cd949",
           "counts": {
-            "esri": 80,
+            "esri": 74,
             "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -90036,10 +91041,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Πόλη",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Κωδικός ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Χώρες",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Εταιρεία",
@@ -90331,6 +91346,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Πόλη",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Όνομα πόλης ή πόλης",
               "src": "machine",
@@ -90350,6 +91370,11 @@
               "t": "Κωδικός ZIP ή ταχυδρομικός κωδικός",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Χώρες",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Όνομα χώρας (προαιρετικό)",
@@ -91651,6 +92676,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configure",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Ενεργοποίηση",
               "src": "machine",
@@ -91680,6 +92710,11 @@
               "t": "Έτοιμος",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Επεξεργασία...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Όνομα αρχείου",
@@ -92039,14 +93074,14 @@
           }
         },
         "es": {
-          "file": "4134dd38f7c1",
+          "file": "c81775c9a57e",
           "counts": {
-            "esri": 83,
+            "esri": 77,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 430,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -92201,10 +93236,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Ciudad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP Code",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Company",
@@ -92496,6 +93541,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ciudad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ciudad o nombre de ciudad",
               "src": "machine",
@@ -92515,6 +93565,11 @@
               "t": "Código postal o código postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nombre del país (opcional)",
@@ -93816,6 +94871,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configuración",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Enabled",
               "src": "machine",
@@ -93845,6 +94905,11 @@
               "t": "Listo",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Procesando...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nombre de archivo",
@@ -94204,14 +95269,14 @@
           }
         },
         "et": {
-          "file": "b3c34ba0fca4",
+          "file": "0b49a3d49da0",
           "counts": {
-            "esri": 75,
-            "esri-check": 8,
+            "esri": 72,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -94361,10 +95426,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-kood",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Riik",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Firma",
@@ -94656,6 +95731,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Linna või linna nimi",
               "src": "machine",
@@ -94675,6 +95755,11 @@
               "t": "Sihtnumber või sihtnumber",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Riik",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Riigi nimi (valikuline)",
@@ -95976,6 +97061,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Seadistamine",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Lubatud",
               "src": "machine",
@@ -96005,6 +97095,11 @@
               "t": "Valmis!",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Töötlemine...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Failinimi",
@@ -96374,14 +97469,14 @@
           }
         },
         "fi": {
-          "file": "5933a2a29eb2",
+          "file": "c673851f3263",
           "counts": {
-            "esri": 83,
+            "esri": 77,
             "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -96531,10 +97626,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Kaupunki",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-koodi",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Maa",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Yritys",
@@ -96826,6 +97931,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Kaupunki",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Kaupungin tai kaupungin nimi",
               "src": "machine",
@@ -96845,6 +97955,11 @@
               "t": "Postinumero",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Maa",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Maan nimi (vapaaehtoinen)",
@@ -98146,6 +99261,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Asetukset",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Käytössä",
               "src": "machine",
@@ -98175,6 +99295,11 @@
               "t": "Valmis",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Käsittely...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Tiedostonimi",
@@ -98534,14 +99659,14 @@
           }
         },
         "fr": {
-          "file": "a9f5276f4ef8",
+          "file": "133842db9a97",
           "counts": {
-            "esri": 81,
+            "esri": 75,
             "esri-check": 0,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 433,
+            "machine": 439,
             "stale": 0,
             "missing": 7
           },
@@ -98691,10 +99816,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Ville",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Code ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Pays",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Société",
@@ -98986,6 +100121,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Ville",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nom de la ville",
               "src": "machine",
@@ -99005,6 +100145,11 @@
               "t": "Code ZIP ou code postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Pays",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nom du pays (facultatif)",
@@ -100316,6 +101461,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configuration",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Activé",
               "src": "machine",
@@ -100345,6 +101495,11 @@
               "t": "Prêt",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Traitement...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nom du fichier",
@@ -100714,14 +101869,14 @@
           }
         },
         "he": {
-          "file": "05be2af70ae0",
+          "file": "d387ca5b885b",
           "counts": {
-            "esri": 76,
-            "esri-check": 7,
+            "esri": 69,
+            "esri-check": 8,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -100871,10 +102026,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "העיר City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "קוד ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "מדינה",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "חברה",
@@ -101166,6 +102331,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "העיר City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "עיר או שם עיר",
               "src": "machine",
@@ -101185,6 +102355,11 @@
               "t": "קוד ZIP או קוד דואר",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "מדינה",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "שם המדינה (אופציונלי)",
@@ -102486,6 +103661,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "המונחים",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "המונחים",
               "src": "machine",
@@ -102515,6 +103695,11 @@
               "t": "מוכן מוכן",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "עיבוד...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "שם הקובץ",
@@ -102884,14 +104069,14 @@
           }
         },
         "hr": {
-          "file": "cddba3cac1ac",
+          "file": "960e3f69cbc3",
           "counts": {
-            "esri": 84,
-            "esri-check": 1,
+            "esri": 79,
+            "esri-check": 0,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 428,
+            "machine": 434,
             "stale": 0,
             "missing": 8
           },
@@ -103041,10 +104226,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP oznaka",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Poduzeće",
@@ -103336,6 +104531,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
@@ -103355,6 +104555,11 @@
               "t": "ZIP oznaka ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Naziv države (nije obvezno)",
@@ -104656,6 +105861,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Podešavanje",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Omogućeno",
               "src": "machine",
@@ -104685,6 +105895,11 @@
               "t": "Spreman",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Obrađujem...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Ime datoteke",
@@ -105039,14 +106254,14 @@
           }
         },
         "hu": {
-          "file": "be49876cd455",
+          "file": "2b68d68383a6",
           "counts": {
-            "esri": 84,
-            "esri-check": 0,
+            "esri": 77,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 430,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -105196,10 +106411,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Város",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-kód",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Ország",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Vállalat",
@@ -105491,6 +106716,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Város",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Város vagy város neve",
               "src": "machine",
@@ -105510,6 +106740,11 @@
               "t": "ZIP-kód vagy postai irányítószám",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Ország",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ország neve (nem kötelező)",
@@ -106811,6 +108046,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Beállítás",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Engedélyezve",
               "src": "machine",
@@ -106840,6 +108080,11 @@
               "t": "Kész",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Feldolgozás...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Fájlnév",
@@ -107204,14 +108449,14 @@
           }
         },
         "id": {
-          "file": "e073e095ff65",
+          "file": "cda329332df7",
           "counts": {
-            "esri": 80,
+            "esri": 74,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 430,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -107361,10 +108606,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Kota",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Kode ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Negara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Perusahaan",
@@ -107656,6 +108911,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Kota",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Kota atau nama kota",
               "src": "machine",
@@ -107675,6 +108935,11 @@
               "t": "Kode ZIP atau kode pos",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Negara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nama negara (opsional)",
@@ -108976,6 +110241,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Atur",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Diaktifkan",
               "src": "machine",
@@ -109005,6 +110275,11 @@
               "t": "Siap",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Proses...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nama berkas",
@@ -109369,14 +110644,14 @@
           }
         },
         "it": {
-          "file": "db43261cdb7f",
+          "file": "5e52087cb985",
           "counts": {
-            "esri": 82,
-            "esri-check": 3,
+            "esri": 72,
+            "esri-check": 7,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -109526,10 +110801,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Città",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Codice ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Paese",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Società",
@@ -109821,6 +111106,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Città",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nome città o città",
               "src": "machine",
@@ -109840,6 +111130,11 @@
               "t": "Codice ZIP o codice postale",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Paese",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome paese (opzionale)",
@@ -111141,6 +112436,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configurazione",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Abilitato",
               "src": "machine",
@@ -111170,6 +112470,11 @@
               "t": "Pronti",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Elaborazione...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nome del file",
@@ -111529,14 +112834,14 @@
           }
         },
         "ja": {
-          "file": "adae33076413",
+          "file": "c6e0055ef118",
           "counts": {
-            "esri": 82,
-            "esri-check": 1,
+            "esri": 75,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -111686,10 +112991,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "シティ",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIPコード",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "カントリー",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "会社案内",
@@ -111981,6 +113296,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "シティ",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "市町村名",
               "src": "machine",
@@ -112000,6 +113320,11 @@
               "t": "ZIPコードまたは郵便番号",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "カントリー",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "国名(任意)",
@@ -113301,6 +114626,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "設定",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "有効化",
               "src": "machine",
@@ -113330,6 +114660,11 @@
               "t": "レディー",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "加工...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "ファイル名",
@@ -113699,14 +115034,14 @@
           }
         },
         "ko": {
-          "file": "0e42c42ebecb",
+          "file": "a5e3cc267657",
           "counts": {
-            "esri": 79,
+            "esri": 73,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -113856,10 +115191,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "(주)",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP 코드",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "이름 *",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "제품정보",
@@ -114151,6 +115496,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "(주)",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "도시 또는 도시 이름",
               "src": "machine",
@@ -114170,6 +115520,11 @@
               "t": "ZIP 코드 또는 우편 번호",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "이름 *",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "국가 이름 (선택)",
@@ -115471,6 +116826,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "제품 설명",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "이름 *",
               "src": "machine",
@@ -115500,6 +116860,11 @@
               "t": "지원하다",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "기타...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "파일명",
@@ -115871,12 +117236,12 @@
         "lt": {
           "file": "f5906ce6a4e7",
           "counts": {
-            "esri": 82,
-            "esri-check": 3,
+            "esri": 77,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -116026,10 +117391,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Miestas",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP kodas",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Šalis",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Bendrovė",
@@ -116321,6 +117696,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Miestas",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Miesto arba miesto pavadinimas",
               "src": "machine",
@@ -116340,6 +117720,11 @@
               "t": "ZIP kodas arba pašto kodas",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Šalis",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Šalies pavadinimas (neprivaloma)",
@@ -117641,6 +119026,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfigūruoti",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Įjungta",
               "src": "machine",
@@ -117670,6 +119060,11 @@
               "t": "Pasiruošęs",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Apdorojama...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Failo pavadinimas",
@@ -118029,14 +119424,14 @@
           }
         },
         "lv": {
-          "file": "fd492a79f7b0",
+          "file": "9861220f22fe",
           "counts": {
-            "esri": 82,
-            "esri-check": 3,
+            "esri": 77,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -118186,10 +119581,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Pilsēta",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP kods",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Valsts",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Uzņēmums",
@@ -118481,6 +119886,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Pilsēta",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Pilsēta vai pilsēta",
               "src": "machine",
@@ -118500,6 +119910,11 @@
               "t": "ZIP kods vai pasta indekss",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Valsts",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Valsts nosaukums (nav obligāti)",
@@ -119801,6 +121216,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfigurēt",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Aktivizēts",
               "src": "machine",
@@ -119830,6 +121250,11 @@
               "t": "Gatavi",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Apstrāde...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Faila nosaukums",
@@ -120189,14 +121614,14 @@
           }
         },
         "no": {
-          "file": "994211e6b0c3",
+          "file": "5dfeb8195ddc",
           "counts": {
-            "esri": 78,
-            "esri-check": 5,
+            "esri": 73,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -120346,10 +121771,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Byen",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "postnummer",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Selskapet",
@@ -120641,6 +122076,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Byen",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "By eller bynavn",
               "src": "machine",
@@ -120660,6 +122100,11 @@
               "t": "postnummer eller postnummer",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landnavn (valgfritt)",
@@ -121966,6 +123411,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfigurer",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Aktivert",
               "src": "machine",
@@ -121995,6 +123445,11 @@
               "t": "Klar",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Behandler...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Filnavn",
@@ -122359,14 +123814,14 @@
           }
         },
         "nl": {
-          "file": "3e44071722c6",
+          "file": "df72e6af7d1f",
           "counts": {
-            "esri": 78,
+            "esri": 72,
             "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 430,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -122516,10 +123971,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Stad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Postcode",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Onderneming",
@@ -122811,6 +124276,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Stad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Naam van de stad of stad",
               "src": "machine",
@@ -122830,6 +124300,11 @@
               "t": "ZIP-code of postcode",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Land",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landnaam (facultatief)",
@@ -124131,6 +125606,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Instellen",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Ingeschakeld",
               "src": "machine",
@@ -124160,6 +125640,11 @@
               "t": "Klaar",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Verwerken...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Bestandsnaam",
@@ -124524,14 +126009,14 @@
           }
         },
         "pl": {
-          "file": "6c0e52280bf0",
+          "file": "c33769e83d33",
           "counts": {
-            "esri": 82,
-            "esri-check": 3,
+            "esri": 74,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -124681,10 +126166,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Miasto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Kod ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Kraj",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Przedsiębiorstwo",
@@ -124976,6 +126471,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Miasto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nazwa miasta",
               "src": "machine",
@@ -124995,6 +126495,11 @@
               "t": "Kod ZIP lub kod pocztowy",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Kraj",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nazwa kraju (nieobowiązkowo)",
@@ -126296,6 +127801,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfiguracja",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Włączone",
               "src": "machine",
@@ -126325,6 +127835,11 @@
               "t": "Gotowe",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Przetwarzanie...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nazwa pliku",
@@ -126684,14 +128199,14 @@
           }
         },
         "pt-br": {
-          "file": "2f84db9445ae",
+          "file": "8f429937c570",
           "counts": {
-            "esri": 80,
+            "esri": 74,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -126841,10 +128356,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Código ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Companhia.",
@@ -127136,6 +128661,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Cidade ou nome da cidade",
               "src": "machine",
@@ -127155,6 +128685,11 @@
               "t": "Código postal ou postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome do país (opcional)",
@@ -128456,6 +129991,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configurar",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Activado",
               "src": "machine",
@@ -128485,6 +130025,11 @@
               "t": "Pronto.",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Processando...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nome do arquivo",
@@ -128854,14 +130399,14 @@
           }
         },
         "pt-pt": {
-          "file": "ee2a9445e00d",
+          "file": "c1cfaff071f2",
           "counts": {
-            "esri": 83,
+            "esri": 77,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 430,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -129011,10 +130556,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Código ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Empresa",
@@ -129306,6 +130861,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Cidade",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Nome da cidade ou cidade",
               "src": "machine",
@@ -129325,6 +130885,11 @@
               "t": "Código postal ou postal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "País",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Nome do país (facultativo)",
@@ -130626,6 +132191,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configurar",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Activado",
               "src": "machine",
@@ -130655,6 +132225,11 @@
               "t": "Pronto",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Processando...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nome do arquivo",
@@ -131019,14 +132594,14 @@
           }
         },
         "ro": {
-          "file": "f137c0e8e97d",
+          "file": "609259534c81",
           "counts": {
-            "esri": 77,
-            "esri-check": 3,
+            "esri": 72,
+            "esri-check": 2,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 434,
+            "machine": 440,
             "stale": 0,
             "missing": 7
           },
@@ -131176,10 +132751,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Oraș",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Codul ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Țara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Societatea",
@@ -131471,6 +133056,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Oraș",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Numele orașului sau al orașului",
               "src": "machine",
@@ -131490,6 +133080,11 @@
               "t": "Codul ZIP sau codul poștal",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Țara",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Denumirea țării (opțional)",
@@ -132791,6 +134386,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configurează",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Activat",
               "src": "machine",
@@ -132820,6 +134420,11 @@
               "t": "Gata.",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Procesare...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Nume fișier",
@@ -133204,14 +134809,14 @@
           }
         },
         "ru": {
-          "file": "c0d255b0c08e",
+          "file": "01c4f3c10818",
           "counts": {
-            "esri": 80,
+            "esri": 74,
             "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -133361,10 +134966,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Город",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP код",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Страна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Компания",
@@ -133656,6 +135271,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Город",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Город или название города",
               "src": "machine",
@@ -133675,6 +135295,11 @@
               "t": "почтовый индекс или почтовый код",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Страна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Название страны (факультативно)",
@@ -134976,6 +136601,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "конфигурировать",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "включенный",
               "src": "machine",
@@ -135005,6 +136635,11 @@
               "t": "Готовы",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Обработка...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Файловое имя",
@@ -135364,14 +136999,14 @@
           }
         },
         "sk": {
-          "file": "bc76458d0e2f",
+          "file": "8e73b00c5871",
           "counts": {
-            "esri": 78,
-            "esri-check": 4,
+            "esri": 71,
+            "esri-check": 5,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 432,
+            "machine": 438,
             "stale": 0,
             "missing": 7
           },
@@ -135521,10 +137156,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Kód ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Krajina",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Spoločnosť",
@@ -135816,6 +137461,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Názov mesta alebo mesta",
               "src": "machine",
@@ -135835,6 +137485,11 @@
               "t": "Kód ZIP alebo PSČ",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Krajina",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Názov krajiny (nepovinné)",
@@ -137136,6 +138791,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Nastaviť",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Povolené",
               "src": "machine",
@@ -137165,6 +138825,11 @@
               "t": "Pripravený",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Spracovanie...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Názov súboru",
@@ -137539,14 +139204,14 @@
           }
         },
         "sl": {
-          "file": "53e8f35d530c",
+          "file": "6b11cbc0eb1d",
           "counts": {
-            "esri": 84,
-            "esri-check": 1,
+            "esri": 79,
+            "esri-check": 0,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -137696,10 +139361,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Koda ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Družba",
@@ -137991,6 +139666,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Mesto",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Ime mesta ali mesta",
               "src": "machine",
@@ -138010,6 +139690,11 @@
               "t": "Koda ZIP ali poštna koda",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Država",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ime države (neobvezno)",
@@ -139311,6 +140996,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Nastavi",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Omogočeno",
               "src": "machine",
@@ -139340,6 +141030,11 @@
               "t": "Pripravljen",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Obdelava...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Ime datoteke",
@@ -139699,14 +141394,14 @@
           }
         },
         "sr": {
-          "file": "4c95aa997221",
+          "file": "5c60d9dd8326",
           "counts": {
-            "esri": 82,
+            "esri": 76,
             "esri-check": 3,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -139856,10 +141551,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP kod",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Zemlja",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Društvo.",
@@ -140151,6 +141856,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Grad",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Grad ili gradsko ime",
               "src": "machine",
@@ -140170,6 +141880,11 @@
               "t": "ZIP kod ili poštanski broj",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Zemlja",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Seosko ime (opcionalno)",
@@ -141471,6 +143186,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfiguriši",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Omogućeno",
               "src": "machine",
@@ -141500,6 +143220,11 @@
               "t": "Spreman.",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Obrada...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Име фајлаQShortcut",
@@ -141859,14 +143584,14 @@
           }
         },
         "sv": {
-          "file": "c30745cec8a9",
+          "file": "f735e856fcd8",
           "counts": {
-            "esri": 76,
-            "esri-check": 5,
+            "esri": 71,
+            "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 433,
+            "machine": 439,
             "stale": 0,
             "missing": 7
           },
@@ -142016,10 +143741,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Staden City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP-kod",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Landet",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Företag",
@@ -142311,6 +144046,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Staden City",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Stad eller stadsnamn",
               "src": "machine",
@@ -142330,6 +144070,11 @@
               "t": "ZIP-kod eller postkod",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Landet",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Landsnamn (valfritt)",
@@ -143636,6 +145381,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Konfigurera",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Enabled",
               "src": "machine",
@@ -143665,6 +145415,11 @@
               "t": "Redo",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Processing...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Filenam",
@@ -144039,14 +145794,14 @@
           }
         },
         "th": {
-          "file": "803a0ea56fcc",
+          "file": "e97582951847",
           "counts": {
-            "esri": 78,
-            "esri-check": 5,
+            "esri": 76,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -144196,10 +145951,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "เมือง",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "รหัส ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "ประเทศ",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "บริษัท",
@@ -144491,6 +146256,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "เมือง",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "เมืองหรือชื่อเมือง",
               "src": "machine",
@@ -144510,6 +146280,11 @@
               "t": "รหัส ZIP หรือรหัสไปรษณีย์",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "ประเทศ",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "ชื่อประเทศ (ตัวเลือกเพิ่มเติม)",
@@ -145811,6 +147586,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "ปรับแต่ง",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "เปิดใช้งาน",
               "src": "machine",
@@ -145840,6 +147620,11 @@
               "t": "พร้อม",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "กําลังประมวลผล...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "ชื่อแฟ้ม",
@@ -146209,14 +147994,14 @@
           }
         },
         "tr": {
-          "file": "b015d7d3c7a7",
+          "file": "90edcb79fc53",
           "counts": {
-            "esri": 80,
-            "esri-check": 3,
+            "esri": 72,
+            "esri-check": 6,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 436,
             "stale": 0,
             "missing": 7
           },
@@ -146366,10 +148151,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Şehir Şehri",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP Kodu",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Ülke Ülke Ülke Ülke Ülke",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Şirket Şirketi",
@@ -146661,6 +148456,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Şehir Şehri",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Şehir veya şehir adı",
               "src": "machine",
@@ -146680,6 +148480,11 @@
               "t": "ZIP kodu veya posta kodu",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Ülke Ülke Ülke Ülke Ülke",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Ülke adı (optional)",
@@ -147981,6 +149786,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Configure",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Enabled",
               "src": "machine",
@@ -148010,6 +149820,11 @@
               "t": "Hazır Hazır Hazır Hazır",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "İşleme...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Dosya adı",
@@ -148241,11 +150056,6 @@
               "src": "machine",
               "h": "afa8087e2dc3"
             },
-            "uiShowHelpGuide": {
-              "t": "Show help guide",
-              "src": "machine",
-              "h": "03e9f0b81336"
-            },
             "layerId": {
               "t": "Katman {id}",
               "src": "machine",
@@ -148379,14 +150189,14 @@
           }
         },
         "zh-cn": {
-          "file": "4c87d5659b36",
+          "file": "4c3afafb6ba1",
           "counts": {
-            "esri": 79,
+            "esri": 73,
             "esri-check": 4,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -148536,10 +150346,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP 代码",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "国家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "企业",
@@ -148831,6 +150651,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或城镇名称",
               "src": "machine",
@@ -148850,6 +150675,11 @@
               "t": "ZIP 代码或邮政编码",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "国家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "国家名称( 可选)",
@@ -150151,6 +151981,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "配置",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "已启用",
               "src": "machine",
@@ -150180,6 +152015,11 @@
               "t": "准备",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "正在处理...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "文件名",
@@ -150549,14 +152389,14 @@
           }
         },
         "uk": {
-          "file": "bed9021a4a99",
+          "file": "88aa6e0fbdc2",
           "counts": {
-            "esri": 84,
+            "esri": 78,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -150706,10 +152546,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Місто",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Поштовий індекс",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Країна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Компанія",
@@ -151001,6 +152851,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Місто",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Назва міста або місто",
               "src": "machine",
@@ -151020,6 +152875,11 @@
               "t": "Поштовий індекс або поштовий індекс",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Країна",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Назва країни (необов'язково)",
@@ -152321,6 +154181,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Налаштування",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Увімкнути",
               "src": "machine",
@@ -152350,6 +154215,11 @@
               "t": "Про нас",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Переробка ...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Назва файлу",
@@ -152709,14 +154579,14 @@
           }
         },
         "vi": {
-          "file": "b268bed892c2",
+          "file": "cc1b0d1002f7",
           "counts": {
-            "esri": 84,
+            "esri": 78,
             "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 429,
+            "machine": 435,
             "stale": 0,
             "missing": 7
           },
@@ -152866,10 +154736,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "Thành phố",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "Mã ZIP",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "Nước",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "Công ti",
@@ -153161,6 +155041,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "Thành phố",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "Thành phố hay thị trấn tên",
               "src": "machine",
@@ -153180,6 +155065,11 @@
               "t": "Mã ZIP hoặc mã bưu điện",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "Nước",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "Tên nước (tùy chọn)",
@@ -154481,6 +156371,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "Cấu hình",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "Bật",
               "src": "machine",
@@ -154510,6 +156405,11 @@
               "t": "Chào.",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "Đang xử lý...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "Tên tập tin",
@@ -154869,14 +156769,14 @@
           }
         },
         "zh-hk": {
-          "file": "e1c57a7088fa",
+          "file": "3de7ec302dcc",
           "counts": {
-            "esri": 81,
-            "esri-check": 2,
+            "esri": 76,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -155026,10 +156926,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP 代碼",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "公司",
@@ -155321,6 +157231,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或鎮名",
               "src": "machine",
@@ -155340,6 +157255,11 @@
               "t": "ZIP 代碼或邮政代碼",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "國家名稱( 可選擇的)",
@@ -156641,6 +158561,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "配置",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "已開啟",
               "src": "machine",
@@ -156670,6 +158595,11 @@
               "t": "好了",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "處理中...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "文件名",
@@ -157039,14 +158969,14 @@
           }
         },
         "zh-tw": {
-          "file": "e1c57a7088fa",
+          "file": "3de7ec302dcc",
           "counts": {
-            "esri": 81,
-            "esri-check": 2,
+            "esri": 76,
+            "esri-check": 1,
             "community": 0,
             "manual": 0,
             "existing": 0,
-            "machine": 431,
+            "machine": 437,
             "stale": 0,
             "missing": 7
           },
@@ -157196,10 +159126,20 @@
               "src": "machine",
               "h": "f4597a05565a"
             },
+            "fieldLabelCity": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "fieldLabelZip": {
               "t": "ZIP 代碼",
               "src": "machine",
               "h": "66746cfa9eac"
+            },
+            "fieldLabelCountry": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "fieldLabelCompany": {
               "t": "公司",
@@ -157491,6 +159431,11 @@
               "src": "machine",
               "h": "a1daa7ccc6b0"
             },
+            "cityField": {
+              "t": "城市",
+              "src": "machine",
+              "h": "4271627f4f0b"
+            },
             "cityFieldDescription": {
               "t": "城市或鎮名",
               "src": "machine",
@@ -157510,6 +159455,11 @@
               "t": "ZIP 代碼或邮政代碼",
               "src": "machine",
               "h": "53c584236a12"
+            },
+            "countryField": {
+              "t": "國家",
+              "src": "machine",
+              "h": "d523ebbd1014"
             },
             "countryFieldDescription": {
               "t": "國家名稱( 可選擇的)",
@@ -158811,6 +160761,11 @@
               "src": "machine",
               "h": "640ab2bae07b"
             },
+            "configure": {
+              "t": "配置",
+              "src": "machine",
+              "h": "792c81a4cfdc"
+            },
             "enabled": {
               "t": "已開啟",
               "src": "machine",
@@ -158840,6 +160795,11 @@
               "t": "好了",
               "src": "machine",
               "h": "20c7c5522fc2"
+            },
+            "processing": {
+              "t": "處理中...",
+              "src": "machine",
+              "h": "272bc02ec508"
             },
             "filename": {
               "t": "文件名",

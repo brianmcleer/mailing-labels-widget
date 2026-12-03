@@ -465,7 +465,7 @@ System.register([], function (e) {
         uiDefaultAddressType: "Tipo de endereço padrão",
         uiPhysicalAddress: "Endereço físico",
         uiPhysicalAddressLayer: "Camada de endereço físico",
-        uiSelectALayer: "Selecione uma camada",
+        uiSelectALayer: "Selecionar uma camada",
         uiLoadLayers: "Carregar Camadas",
         uiOwnerAddressLayer: "Camada de endereço do proprietário",
         uiSelection: "Seleção",

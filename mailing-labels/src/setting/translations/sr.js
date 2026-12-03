@@ -450,7 +450,7 @@ System.register([], function (e) {
         wgs84: "WGS 84",
         coordinateSystem: "Koordinatni sistem",
         projection: "Projekcija",
-        uiNone: "Nijedan",
+        uiNone: "Ništa",
         uiUseCustomTextForName: "Користи посебни текст за име@ info: whatsthis",
         uiCustomNameText: "Текст сопственог именаQShortcut",
         uiSource: "Izvor",
