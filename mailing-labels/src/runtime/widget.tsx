@@ -1,7 +1,8 @@
 import { React, AllWidgetProps, css, jsx, appActions } from 'jimu-core'
 import { SELECTION_ORDER, showParcelSelection } from './layout'
 import { inheritedParcelLayerId } from './parcel-selection'
-import { layerKey, isExternalKey, urlOfKey } from './layer-source'
+import { layerKey, layerWhere, layerIdentity, isExternalKey, urlOfKey } from './layer-source'
+import { recipientName, recipientSortKey } from './name-field'
 import ParcelSearch from './components/ParcelSearch'
 import ReviewList, { ReviewRow } from './components/ReviewList'
 import { JimuMapViewComponent, JimuMapView } from 'jimu-arcgis'
@@ -89,9 +90,7 @@ function extractOwnerAddress(feature: any, fallbackFields?: any): any {
     // Simplified - only use layer-based fallback fields since no REST service
     if (fallbackFields) {
         return {
-            name: fallbackFields.useCustomName && fallbackFields.nameCustomText
-                ? fallbackFields.nameCustomText
-                : (feature.attributes[fallbackFields.name] || ''),
+            name: recipientName(feature.attributes, fallbackFields) || '',
             address1: feature.attributes[fallbackFields.address1] || '',
             address2: feature.attributes[fallbackFields.address2] || '',
             city: feature.attributes[fallbackFields.city] || '',
@@ -167,10 +166,7 @@ class SimplePDFGenerator {
     }
 
     private getNameValue(attributes: any, fieldMappings: any): string {
-        if (fieldMappings.useCustomName && fieldMappings.nameCustomText) {
-            return fieldMappings.nameCustomText;
-        }
-        return this.getFieldValue(attributes, fieldMappings.name);
+        return (recipientName(attributes, fieldMappings) || '').toString();
     }
 
     private createPDF(labelContent: string[][], specs: any, fontSize: number, startPosition: number, mode: 'download' | 'print', wrapLongLines: boolean = false): void {
@@ -379,8 +375,10 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
     private parcelSearchRevision = 0;
 
-    /** Address layers that are not in the map, by service URL. Created once and reused. */
-    private externalLayers: { [url: string]: any } = {};
+    /** Address layers that are not in the map, by service URL and filter. Created once and reused. */
+    private externalLayers: { [id: string]: any } = {};
+    /** When the last drawn shape finished, to ignore the map click that finished it. */
+    private lastSketchFinishedAt = 0;
     /** Bumped on every layer lookup so a slow load cannot overwrite a newer choice. */
     private layerResolveToken = 0;
 
@@ -417,6 +415,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
     /** Valid values for the Sort dropdown; anything else falls back to 'none'. */
     private static readonly SORT_OPTIONS: SortOption[] = ['none', 'name', 'city', 'state', 'zip'];
+    /** How long after a drawing finishes a map click is still treated as part of that drawing. */
+    private static readonly SKETCH_CLICK_GUARD_MS = 600;
 
     /**
      * Resolve the configured default sort (Settings > Output defaults) to a valid
@@ -580,8 +580,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         // Check if layer configuration changed
-        if ((layerKey(prevProps.config, 'physical') !== layerKey(this.props.config, 'physical') ||
-            layerKey(prevProps.config, 'owner') !== layerKey(this.props.config, 'owner')) && this.state.mapView) {
+        if ((layerIdentity(prevProps.config, 'physical') !== layerIdentity(this.props.config, 'physical') ||
+            layerIdentity(prevProps.config, 'owner') !== layerIdentity(this.props.config, 'owner')) && this.state.mapView) {
             this.findSelectedLayer(this.state.mapView)
             // A layer outside the map is highlighted with graphics, so it needs the graphics layer.
             if (!this.state.graphicsLayer && this.usesOutsideLayer()) this.setupGraphicsLayer(this.state.mapView)
@@ -1571,6 +1571,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             this.sketchVM.on("create", async (event: SketchCreateEvent) => {
                 if (event.state !== "complete") return;
+                this.lastSketchFinishedAt = Date.now();
 
                 const { bufferDistance, bufferUnit } = this.state;
                 const geometry = event.graphic.geometry;
@@ -1698,6 +1699,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                         features: result.features || []
                     };
 
+                    // Stamp again now that the results are in: the query may have taken a while.
+                    this.lastSketchFinishedAt = Date.now();
                     this.setState({
                         selections: [selection],  // Store as Selection object
                         selectedFeatureCount: result.features?.length || 0,
@@ -1707,6 +1710,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
                     this.showMessage('success', __t("valueFeaturesSelectedAndHighlighted", { value: result.features?.length || 0 }));
                 } catch (err) {
+                    this.lastSketchFinishedAt = Date.now();
                     this.showMessage('error', __t("failedToSelectFeatures"));
                 }
             });
@@ -1729,72 +1733,94 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     /** True for a layer this widget created from a URL (it is not in the map). */
     private isOutsideMap = (layer: any): boolean => {
         if (!layer) return false;
-        return Object.keys(this.externalLayers).some(url => this.externalLayers[url] === layer);
+        return Object.keys(this.externalLayers).some(id => this.externalLayers[id] === layer);
     }
 
-    /** New query for a layer. A layer outside the map has no layer view, so ask the
-     *  service for geometry in the map's spatial reference. */
+    /**
+     * New query for a layer, limited to what the user can see.
+     * - A layer outside the map has no layer view, so the service is asked for geometry in
+     *   the map's spatial reference. Its filter is already on the layer.
+     * - A layer in the map: createQuery() carries the layer's own filter. A filter another
+     *   widget put on the layer view and the map's time extent are added here, so records
+     *   hidden on the map are not selected (WIDGETHANDOFF 12.16).
+     */
     private createLayerQuery = (layer: any): any => {
         const query = layer.createQuery();
-        const spatialReference = this.state.mapView?.view?.spatialReference;
-        if (spatialReference && !query.outSpatialReference && this.isOutsideMap(layer)) {
-            query.outSpatialReference = spatialReference;
+        const view = this.state.mapView?.view;
+        if (this.isOutsideMap(layer)) {
+            if (view?.spatialReference && !query.outSpatialReference) query.outSpatialReference = view.spatialReference;
+            return query;
+        }
+        try {
+            const layerView = view?.allLayerViews?.find((item: any) => item.layer === layer);
+            const viewWhere = String(layerView?.filter?.where || '').trim();
+            if (viewWhere) query.where = query.where ? `(${query.where}) AND (${viewWhere})` : viewWhere;
+            if (layer.timeInfo && layer.useViewTime !== false && view?.timeExtent && !query.timeExtent) {
+                query.timeExtent = view.timeExtent;
+            }
+        } catch (error) {
+            // Keep the plain layer query
         }
         return query;
     }
 
+    /** Cache id for a layer outside the map: its URL and its filter. */
+    private externalId = (url: string, where: string): string => (where ? `${url}|${where}` : url);
+
     /** Load (once) the feature layer behind a URL. Resolves to null when it cannot be loaded. */
-    private loadExternalLayer = async (url: string): Promise<any> => {
-        let layer = this.externalLayers[url];
+    private loadExternalLayer = async (url: string, where: string = ''): Promise<any> => {
+        const id = this.externalId(url, where);
+        let layer = this.externalLayers[id];
         if (!layer) {
-            layer = new FeatureLayer({ url, outFields: ['*'], listMode: 'hide' });
-            this.externalLayers[url] = layer;
+            layer = new FeatureLayer({ url, outFields: ['*'], listMode: 'hide', ...(where ? { definitionExpression: where } : {}) });
+            this.externalLayers[id] = layer;
         }
         try {
             await layer.load();
             return layer;
         } catch (error) {
-            if (this.externalLayers[url] === layer) delete this.externalLayers[url];
+            if (this.externalLayers[id] === layer) delete this.externalLayers[id];
             return null;
         }
     }
 
-    /** The layer behind a layer key, or null. Only returns layers that are ready to query. */
-    private layerForKey = (key: string): any => {
-        if (!key) return null;
-        if (isExternalKey(key)) {
-            const layer = this.externalLayers[urlOfKey(key)];
-            return layer?.loaded ? layer : null;
-        }
-        return this.state.mapView?.view?.map?.findLayerById(key) || null;
+    /** The parcel layer when it is one of the layers outside the map; undefined when it is in the map. */
+    private outsideParcelLayer = (): any => {
+        const usePhysical = this.props.config?.parcelSearchLayer === 'physical' && !!layerKey(this.props.config, 'physical');
+        const layer = usePhysical ? this.state.selectedLayer : this.state.ownerLayer;
+        return this.isOutsideMap(layer) ? layer : undefined;
     }
 
     findSelectedLayer = (jimuMapView: JimuMapView) => {
         const view = jimuMapView?.view
         if (!view) return
 
-        const physicalKey = layerKey(this.props.config, 'physical')
+        const config = this.props.config
+        const physicalKey = layerKey(config, 'physical')
+        const physicalWhere = layerWhere(config, 'physical')
         // If no specific owner layer is set, use the same layer for both
-        const ownerKey = layerKey(this.props.config, 'owner') || physicalKey
+        const ownOwnerKey = layerKey(config, 'owner')
+        const ownerKey = ownOwnerKey || physicalKey
+        const ownerWhere = ownOwnerKey ? layerWhere(config, 'owner') : physicalWhere
         const token = ++this.layerResolveToken
 
         // undefined means "a layer outside the map that still has to load"
-        const immediate = (key: string): any => {
+        const immediate = (key: string, where: string): any => {
             if (!key) return null
             if (!isExternalKey(key)) return view.map.findLayerById(key) || null
-            const cached = this.externalLayers[urlOfKey(key)]
+            const cached = this.externalLayers[this.externalId(urlOfKey(key), where)]
             return cached?.loaded ? cached : undefined
         }
 
-        const physical = immediate(physicalKey)
-        const owner = immediate(ownerKey)
+        const physical = immediate(physicalKey, physicalWhere)
+        const owner = immediate(ownerKey, ownerWhere)
         this.setState({ selectedLayer: physical || null, ownerLayer: owner || null })
         if (physical !== undefined && owner !== undefined) return
 
-        const resolve = (key: string, value: any): Promise<any> =>
-            value !== undefined ? Promise.resolve(value) : this.loadExternalLayer(urlOfKey(key))
+        const resolve = (key: string, where: string, value: any): Promise<any> =>
+            value !== undefined ? Promise.resolve(value) : this.loadExternalLayer(urlOfKey(key), where)
 
-        Promise.all([resolve(physicalKey, physical), resolve(ownerKey, owner)]).then(([selectedLayer, ownerLayer]) => {
+        Promise.all([resolve(physicalKey, physicalWhere, physical), resolve(ownerKey, ownerWhere, owner)]).then(([selectedLayer, ownerLayer]) => {
             if (token !== this.layerResolveToken) return
             this.setState({ selectedLayer, ownerLayer })
             if ((physical === undefined && !selectedLayer) || (owner === undefined && !ownerLayer)) {
@@ -2238,6 +2264,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             return
         }
 
+        // The click that places a point or closes a shape reaches this handler a moment after
+        // the drawing finishes. It belongs to the drawing, so it must not add a second selection.
+        if (Date.now() - this.lastSketchFinishedAt < MailingLabelWidget.SKETCH_CLICK_GUARD_MS) {
+            return
+        }
+
         if (selectionMethod === 'click' || selectionMethod === 'both') {
             if (this.isOutsideMap(this.state.selectedLayer)) {
                 await this.selectOutsideLayerAtClick(event)
@@ -2264,7 +2296,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                 const result = await this.state.selectedLayer.queryFeatures(query);
                                 if (result.features && result.features.length > 0) {
                                     await this.highlightSelectedFeatures(result.features);
-                                    this.addSelectedGeometry(graphicHit.graphic.geometry);
+                                    this.addClickedRecord(result.features[0], graphicHit.graphic.geometry);
                                 }
                             }
                             break
@@ -2310,10 +2342,41 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             if (!feature?.geometry) return
 
             await this.highlightSelectedFeatures([feature])
-            this.addSelectedGeometry(feature.geometry)
+            this.addClickedRecord(feature, feature.geometry)
         } catch (error) {
             // Handle silently
         }
+    }
+
+    /**
+     * Add one clicked record to the selection. When the clicked layer is the layer the labels
+     * come from, the record itself is the selection: asking the layer again with the record's
+     * shape would also return every neighbor that shares a boundary with it. When the labels
+     * come from the other address layer, that layer is searched with the clicked shape.
+     */
+    private addClickedRecord = (feature: any, geometry: any) => {
+        const layer = this.getCurrentActiveLayer()
+        if (!feature || !geometry || !layer) return
+        if (layer !== this.state.selectedLayer) {
+            this.addSelectedGeometry(geometry)
+            return
+        }
+
+        const selectionId = `selection_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        (geometry as any).selectionId = selectionId
+        const objectIdField = layer.objectIdField || 'OBJECTID'
+        const selection: Selection = {
+            selectionId,
+            geometry,
+            featureObjectIds: [feature.attributes?.[objectIdField]],
+            features: [feature]
+        }
+        const newSelections = [...this.state.selections, selection]
+        this.addSelectionGraphic(geometry)
+        this.setState({
+            selections: newSelections,
+            selectedFeatureCount: newSelections.reduce((sum, item) => sum + item.featureObjectIds.length, 0)
+        })
     }
 
     addSelectedGeometry = async (geometry: any) => {
@@ -3914,7 +3977,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const keyFor = (f: any): string => {
             const attrs = f.attributes || {};
             switch (sortBy) {
-                case 'name': return (this.getNameValue(attrs, selectedFields) || '').toString().trim().toUpperCase();
+                // Split names sort by last name, then first name
+                case 'name': return recipientSortKey(attrs, selectedFields).toUpperCase();
                 case 'city': return (this.getFieldValue(attrs, selectedFields.city) || '').toString().trim().toUpperCase();
                 case 'state': return (this.getFieldValue(attrs, selectedFields.state) || '').toString().trim().toUpperCase();
                 case 'zip': return (this.getFieldValue(attrs, selectedFields.zip) || '').toString().trim();
@@ -4305,10 +4369,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     getNameValue = (attributes: any, fieldMappings: any): string => {
-        if (fieldMappings.useCustomName && fieldMappings.nameCustomText) {
-            return fieldMappings.nameCustomText;
-        }
-        return this.getFieldValue(attributes, fieldMappings.name);
+        return recipientName(attributes, fieldMappings);
     }
 
     render() {
@@ -5102,7 +5163,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     view: this.state.mapView.view,
                     layerId: parcelLayerKey,
                     // A parcel layer that is not in the map is handed over directly
-                    layer: isExternalKey(parcelLayerKey) ? this.layerForKey(parcelLayerKey) : undefined,
+                    layer: this.outsideParcelLayer(),
                     fieldName: this.props.config.parcelSearchField,
                     fieldLabel: this.props.config.parcelSearchFieldAlias,
                     bufferDistance: this.state.bufferDistance,

@@ -6,7 +6,7 @@ import { React, Immutable, DataSourceManager, DataSourceTypes, getAppStore } fro
 import { MapViewManager } from 'jimu-arcgis'
 import __i18nDefaults from './translations/default'
 import { __setIntl, __tc } from './i18n-t'
-import { LayerKind, layerConfigKeys, layerKey, layerSource, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
+import { LayerKind, layerConfigKeys, layerKey, layerSource, layerWhere, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
 let __i18nIntl: any = null
 /** Provided by the Experience Builder bundler; declared here because the widget tsconfig loads no ambient types. */
 declare const require: any
@@ -34,9 +34,12 @@ interface Config {
     selectedLayerSource?: 'map' | 'external'
     selectedLayerUrl?: string
     selectedLayerDataSource?: any
+    selectedLayerWhere?: string
     ownerLayerSource?: 'map' | 'external'
     ownerLayerUrl?: string
     ownerLayerDataSource?: any
+    ownerLayerWhere?: string
+    /** Legacy: a "Selection layer" setting that the widget never used. Kept so old configs still load. */
     selectionLayerId?: string
     selectedFields?: {
         name: string
@@ -93,6 +96,8 @@ const ADDRESS_KINDS: LayerKind[] = ['physical', 'owner']
 interface State {
     config: Config
     externalInfo: { [url: string]: ExternalLayerInfo }
+    /** Result of the last Check filter click, by address type. */
+    filterCheck: { [kind: string]: { status: 'checking' | 'ok' | 'error', text: string } }
     DataSourceSelector: any
     availableLayers: any[]
     availableFields: any[]
@@ -157,6 +162,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 selectionMethod: 'click'
             },
             externalInfo: {},
+            filterCheck: {},
             DataSourceSelector: null,
             availableLayers: [],
             availableFields: [],
@@ -323,28 +329,64 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
     onExternalUrlChange = (kind: LayerKind, value: string) => {
         const keys = layerConfigKeys(kind)
         // A typed URL replaces any data picked from the list.
+        this.clearFilterCheck(kind)
         this.updateLayerConfig({ [keys.url]: (value || '').trim(), [keys.dataSource]: undefined } as any)
+    }
+
+    private clearFilterCheck = (kind: LayerKind) => {
+        if (this.state.filterCheck[kind]) this.setState(prev => ({ filterCheck: { ...prev.filterCheck, [kind]: undefined } }))
+    }
+
+    onExternalWhereChange = (kind: LayerKind, value: string) => {
+        this.clearFilterCheck(kind)
+        this.updateLayerConfig({ [layerConfigKeys(kind).where]: value || '' } as any)
+    }
+
+    /** Ask the service how many records the filter leaves, so a typo shows up here and not at runtime. */
+    checkExternalWhere = async (kind: LayerKind) => {
+        const url = urlOfKey(layerKey(this.state.config, kind))
+        if (!url) return
+        const where = layerWhere(this.state.config, kind) || '1=1'
+        const set = (status: 'checking' | 'ok' | 'error', text: string) => {
+            if (!this.unmounted) this.setState(prev => ({ filterCheck: { ...prev.filterCheck, [kind]: { status, text } } }))
+        }
+        set('checking', __t('layerFilterChecking'))
+        try {
+            const token = await this.tokenFor(url)
+            const params = `where=${encodeURIComponent(where)}&returnCountOnly=true&f=json${token ? `&token=${encodeURIComponent(token)}` : ''}`
+            const resp = await fetch(`${url}/query?${params}`, { method: 'GET' })
+            const data = resp.ok ? await resp.json() : null
+            if (!data || data.error || typeof data.count !== 'number') { set('error', __t('layerFilterRejected')); return }
+            set('ok', __t('layerFilterCount', { count: data.count }))
+        } catch (error) {
+            set('error', __t('layerFilterRejected'))
+        }
     }
 
     onExternalDataSourceChange = async (kind: LayerKind, picked: any) => {
         const keys = layerConfigKeys(kind)
         const list: any[] = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
         const selected = Array.isArray(list) ? list[0] : null
+        this.clearFilterCheck(kind)
         if (!selected?.dataSourceId) {
-            this.updateLayerConfig({ [keys.url]: '', [keys.dataSource]: undefined } as any)
+            this.updateLayerConfig({ [keys.url]: '', [keys.dataSource]: undefined, [keys.where]: '' } as any)
             return
         }
         let url = ''
+        let where = ''
         try {
             const ds: any = DataSourceManager.getInstance().getDataSource(selected.dataSourceId)
             if (ds) {
                 await ds.ready?.()
                 url = ds.getDataSourceJson?.()?.url || ds.url || ds.layer?.url || ''
+                // Data added to the app can carry its own filter (a data view, for example). Bring it along.
+                const own = String(ds.getCurrentQueryParams?.()?.where || ds.getConfigQueryParams?.()?.where || '').trim()
+                where = own === '1=1' ? '' : own
             }
         } catch (error) {
-            url = ''
+            url = url || ''
         }
-        this.updateLayerConfig({ [keys.url]: url, [keys.dataSource]: selected } as any)
+        this.updateLayerConfig({ [keys.url]: url, [keys.dataSource]: selected, [keys.where]: where } as any)
     }
 
     /** Fields to offer in the field mapping for an address type, wherever its layer lives. */
@@ -686,11 +728,6 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         } else {
             this.setState({ ownerAvailableFields: [], ownerSelectedLayer: null })
         }
-    }
-
-    onSelectionLayerChange = (evt: React.ChangeEvent<HTMLSelectElement>) => {
-        const layerId = evt.target.value
-        this.updateConfig({ selectionLayerId: layerId })
     }
 
     // Physical address field mapping
@@ -1037,6 +1074,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         const info = url ? this.state.externalInfo[url] : undefined
         const picked = (config as any)[keys.dataSource]
         const pickedPlain = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
+        const check = this.state.filterCheck[kind]
         const problem = rawUrl && !url ? __t("layerSourceUrlInvalid")
             : !rawUrl && pickedPlain?.dataSourceId ? __t("layerSourceNoUrl")
                 : info?.status === 'error' ? info.message : ''
@@ -1077,6 +1115,31 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                 )}
                 {!problem && info?.status === 'loading' && this.descRow(__t("layerSourceChecking"), `${kind}-external-checking`)}
                 {!problem && info?.status === 'ok' && this.descRow(__t("layerSourceReady", { layer: info.title }), `${kind}-external-ready`)}
+
+                {!!url && this.stackedRow(__t("layerFilterLabel"),
+                    <TextInput
+                        className="ml-control"
+                        size="sm"
+                        placeholder="STATUS = 'Current'"
+                        value={(config as any)[keys.where] || ''}
+                        onChange={(evt: any) => this.onExternalWhereChange(kind, evt.target.value)}
+                        aria-label={`${layerLabel}: ${__t("layerFilterLabel")}`}
+                    />, `${kind}-external-where`)}
+                {!!url && (
+                    <SettingRow flush>
+                        <div className="ml-inline">
+                            <Button size="sm" disabled={check?.status === 'checking'} onClick={() => { this.checkExternalWhere(kind) }}>
+                                {__t("layerFilterCheck")}
+                            </Button>
+                            {check && (
+                                <span role="status" className={check.status === 'ok' ? 'ml-status ml-status-ok' : check.status === 'error' ? 'ml-status ml-status-error' : 'ml-status'}>
+                                    {check.text}
+                                </span>
+                            )}
+                        </div>
+                    </SettingRow>
+                )}
+                {!!url && this.descRow(__t("layerFilterHelp"), `${kind}-external-where-help`)}
             </>
         )
     }
@@ -1116,8 +1179,13 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                     : this.stackedRow(__t("nameField"),
                         this.fieldSelect(mappings.name, fields, (v) => onMap('name', v), __t("nameField2")))}
 
+                {!useCustom && this.stackedRow(__t("nameLastField"),
+                    this.fieldSelect(mappings.nameLast, fields, (v) => onMap('nameLast', v), __t("nameLastField")),
+                    `${kind}-nameLast`)}
+                {!useCustom && this.descRow(__t("nameLastFieldHelp"), `${kind}-nameLast-help`)}
+
                 {Object.keys(mappings)
-                    .filter(key => key !== 'name' && key !== 'nameCustomText' && key !== 'useCustomName' && key !== 'recordId')
+                    .filter(key => key !== 'name' && key !== 'nameLast' && key !== 'nameCustomText' && key !== 'useCustomName' && key !== 'recordId')
                     .map(key => this.stackedRow(
                         this.fieldLabel(key),
                         this.fieldSelect(mappings[key], fields, (v) => onMap(key, v), __t('fieldSelectAria', { label: this.fieldLabel(key) })),
@@ -1138,7 +1206,6 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         const { config, availableLayers, isLoadingLayers, layerLoadError } = this.state
         const {
             useMapWidgetIds = [],
-            selectionLayerId = '',
             enableGeometrySelection = false,
             selectionMethod = 'click'
         } = config
@@ -1281,20 +1348,6 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
 
                                 {enableGeometrySelection && (
                                     <>
-                                        {this.stackedRow(__t("uiSelectionLayer"),
-                                            <Select
-                                                className="ml-control"
-                                                size="sm"
-                                                value={selectionLayerId}
-                                                onChange={this.onSelectionLayerChange}
-                                                aria-label={__t("uiSelectionLayer")}
-                                            >
-                                                <Option value="">{__t("uiSelectALayer")}</Option>
-                                                {availableLayers.map(layer => (
-                                                    <Option key={layer.id} value={layer.id}>{layer.title}</Option>
-                                                ))}
-                                            </Select>)}
-
                                         {this.stackedRow(__t("uiSelectionMethod"),
                                             <Select
                                                 className="ml-control"

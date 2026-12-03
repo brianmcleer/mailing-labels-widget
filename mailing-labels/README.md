@@ -23,7 +23,8 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 
 - Address search with type-ahead suggestions, map zoom, and a pin marker at the geocoded location
 - Drawing tools: point, multipoint, line, polygon, rectangle, and circle
-- Click-to-select against individual features
+- Click-to-select against individual features: a click selects the clicked record only
+- Selection follows what the map shows: layer filters and the map's time extent apply
 - Optional buffer around drawn or clicked geometry in feet, meters, kilometers, or miles
 - Add and delete modes for refining a selection without starting over
 - Original drawn graphic and the buffered area are shown in different colors so it is clear what is driving the selection
@@ -37,6 +38,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 - Eight Avery formats: 5160, 5161, 5162, 5163, 5164, 5165 (full sheet), 5167 (return address, 80 per sheet), and 5168 (shipping, 4 per sheet)
 - Font sizes from 5pt to 16pt, with the smaller sizes useful for the tiny 5167 return-address label
 - Sort labels by name, city, state, or ZIP. ZIP sort produces the order USPS bulk mail expects
+- Names in one field or two: map a single name field, or a first name field plus an optional last name field. Two fields print as "First Last" and sort by last name
 - The default sort is configurable in the widget settings (Output defaults), so an app can open with Name (A to Z) preselected while users can still change it
 - Filter out empty records (confidential parcels) and duplicate labels, both on by default
 
@@ -60,6 +62,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 
 - The physical and owner address layers can each come from data that is not in the web map, so the map does not need extra layers just for labels
 - Pick the layer from the data added to the app, or paste the REST URL of one feature layer
+- Optional filter for that layer (for example `STATUS = 'Current'`), with a Check filter button that shows how many records match
 - Selection, address search, parcel selection, the Review list and every export work the same; selected features are outlined on the map
 
 ### Help
@@ -153,7 +156,7 @@ Version 1.1.5 connects helper headings, label-format descriptions, selection not
 
 ## Parcel search validation
 
-Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.21/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, loading, highlighting and click selection), and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
+Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.21/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
 
 ### Compact runtime layout
 

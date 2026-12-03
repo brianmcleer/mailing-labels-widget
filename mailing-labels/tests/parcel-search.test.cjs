@@ -23,6 +23,7 @@ function load(file, imports = {}) {
 }
 const { parcelWhere } = load('src/runtime/parcel-query.ts')
 const layerSource = load('src/runtime/layer-source.ts')
+const nameField = load('src/runtime/name-field.ts')
 const parcelSelection = load('src/runtime/parcel-selection.ts', { './layer-source': layerSource })
 const layer = { fields: [{ name: 'PARCEL', type: 'string' }, { name: 'ID', type: 'big-integer' }, { name: 'VALUE', type: 'double' }] }
 test('exact text query preserves leading zeros, escapes apostrophes and treats wildcards literally', () => {
@@ -61,6 +62,7 @@ function fixture(queryFeatures, extraImports = {}) {
         './i18n-t': { __setIntl() {}, __t: id => messages[id] || id, __tc: value => value },
         './parcel-selection': parcelSelection,
         './layer-source': layerSource,
+        './name-field': nameField,
         './layout': load('src/runtime/layout.ts'),
         ...extraImports,
         '../config': { LABEL_FORMATS: { avery5160: { width: 189, height: 72, labelsPerRow: 3, rowsPerPage: 10 } } }
@@ -496,7 +498,7 @@ test('ReviewList caps rendered rows and says how to find the rest', () => {
 test('Review list strings follow the help writing rules: no em or en dashes, ICU placeholders intact', () => {
     const keys = Object.keys(messages).filter(k => /^(review|helpReview)/.test(k))
     assert.ok(keys.length >= 15)
-    for (const k of keys) assert.doesNotMatch(messages[k], /[–—]/, k)
+    for (const k of keys) assert.doesNotMatch(messages[k], /[\u2013\u2014]/, k)
     assert.match(messages.reviewIncludedCount, /\{included\}.*\{total\}/)
     assert.match(messages.reviewRemoveNamed, /\{label\}/)
 })
@@ -799,10 +801,10 @@ test('the address type switch is two pressed-state buttons and changes the type 
 test('no em or en dashes in any shipped text, and every runtime string resolves (10.8, 20)', () => {
     const settings = load('src/setting/translations/default.ts').default
     for (const [name, strings] of [['runtime', messages], ['setting', settings]]) {
-        for (const [key, value] of Object.entries(strings)) assert.doesNotMatch(String(value), /[–—]/, `${name}.${key}`)
+        for (const [key, value] of Object.entries(strings)) assert.doesNotMatch(String(value), /[\u2013\u2014]/, `${name}.${key}`)
     }
     for (const file of ['src/runtime/widget.tsx', 'src/setting/setting.tsx', 'src/runtime/layer-source.ts', 'src/runtime/components/ThemeScope.tsx', 'README.md', 'CHANGELOG.md']) {
-        assert.doesNotMatch(read(file), /[–—]/, file)
+        assert.doesNotMatch(read(file), /[\u2013\u2014]/, file)
     }
     const source = read('src/runtime/widget.tsx')
     for (const id of source.match(/__t\(["']\w+["']/g).map(call => call.slice(5, -1))) assert.equal(typeof messages[id], 'string', id)
@@ -823,4 +825,126 @@ test('help guide mentions a layer that does not load only when a layer outside t
     for (const word of ['instance', 'session', 'persist', 'sync', 'toggle', 'modal']) assert.doesNotMatch(messages.helpTroubleLayer.toLowerCase(), new RegExp(`\\b${word}`))
     // Buttons are named exactly as the interface shows them (10.8 rule 2)
     assert.ok(messages.helpExport2.includes(messages.printLabels))
+})
+
+// ---- 1.6.0: split names, filters for layers outside the map, tighter selection ----
+test('a first name and a last name field print together and sort by last name', () => {
+    const split = { name: 'FIRST', nameLast: 'LAST' }
+    assert.equal(nameField.recipientName({ FIRST: ' Ann ', LAST: 'Zed' }, split), 'Ann Zed')
+    assert.equal(nameField.recipientName({ FIRST: null, LAST: 'Zed' }, split), 'Zed')
+    assert.equal(nameField.recipientName({ FIRST: 'Ann', LAST: '' }, split), 'Ann')
+    assert.equal(nameField.recipientSortKey({ FIRST: 'Ann', LAST: 'Zed' }, split), 'Zed Ann')
+    // One field: the value comes back untouched, as before
+    assert.equal(nameField.recipientName({ OWNER: 'SMITH JOHN' }, { name: 'OWNER' }), 'SMITH JOHN')
+    assert.equal(nameField.recipientName({ OWNER: null }, { name: 'OWNER' }), null)
+    assert.equal(nameField.recipientSortKey({ OWNER: ' Smith ' }, { name: 'OWNER' }), 'Smith')
+    // Custom text wins over both fields
+    const custom = { ...split, useCustomName: true, nameCustomText: 'Current Resident' }
+    assert.equal(nameField.recipientName({ FIRST: 'Ann', LAST: 'Zed' }, custom), 'Current Resident')
+    assert.equal(nameField.hasSplitName(custom), false)
+    assert.equal(nameField.hasSplitName(split), true)
+})
+
+test('split names reach the label lines, the sort and the settings panel', () => {
+    const { instance } = fixture(async () => ({ features: [] }))
+    const fields = { name: 'FIRST', nameLast: 'LAST', address1: 'ADDR' }
+    const ann = { attributes: { OID: 1, FIRST: 'Ann', LAST: 'Zed', ADDR: '1 Main St' } }
+    const bob = { attributes: { OID: 2, FIRST: 'Zoe', LAST: 'Abel', ADDR: '2 Main St' } }
+    assert.equal(instance.formatAddressLines(ann.attributes, fields)[0], 'Ann Zed')
+    assert.equal(instance.sortFeatures([ann, bob], fields, 'name')[0], bob)
+    const setting = read('src/setting/setting.tsx')
+    assert.match(setting, /onMap\('nameLast', v\)/)
+    assert.match(setting, /key !== 'nameLast'/)
+})
+
+test('a layer outside the map carries its own filter, and the same service can be read twice with different filters', async () => {
+    assert.equal(layerSource.layerWhere({ selectedLayerSource: 'external', selectedLayerWhere: " STATUS = 'Current' " }, 'physical'), "STATUS = 'Current'")
+    assert.equal(layerSource.layerWhere({ selectedLayerWhere: "STATUS = 'Current'" }, 'physical'), '')
+    assert.equal(layerSource.layerWhere({ selectedLayerSource: 'external', selectedLayerWhere: '1=1' }, 'physical'), '')
+    assert.equal(layerSource.layerIdentity({ selectedLayerSource: 'external', selectedLayerUrl: URL0, selectedLayerWhere: 'A = 1' }, 'physical'), `url:${URL0}|A = 1`)
+    assert.equal(layerSource.layerIdentity({ selectedLayerId: 'points', selectedLayerWhere: 'A = 1' }, 'physical'), 'points')
+
+    const f = outsideFixture()
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0, selectedLayerWhere: "KIND = 'Situs'",
+        ownerLayerSource: 'external', ownerLayerUrl: URL0, ownerLayerWhere: "KIND = 'Owner'" }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    assert.equal(f.created.length, 2)
+    assert.equal(f.instance.state.selectedLayer.definitionExpression, "KIND = 'Situs'")
+    assert.equal(f.instance.state.ownerLayer.definitionExpression, "KIND = 'Owner'")
+    assert.notEqual(f.instance.state.selectedLayer, f.instance.state.ownerLayer)
+    // No owner layer of its own: the physical layer and its filter serve both
+    const shared = outsideFixture()
+    shared.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0, selectedLayerWhere: 'A = 1' }
+    shared.instance.findSelectedLayer(shared.instance.state.mapView)
+    await shared.settle()
+    assert.equal(shared.created.length, 1)
+    assert.equal(shared.instance.state.ownerLayer, shared.instance.state.selectedLayer)
+    assert.equal(shared.created[0].definitionExpression, 'A = 1')
+})
+
+test('queries on a map layer are limited to what the map shows: layer view filter and time extent', () => {
+    const f = outsideFixture()
+    const plain = { id: 'plain', createQuery: () => ({ where: "TYPE = 'A'" }) }
+    const timed = { id: 'timed', timeInfo: {}, createQuery: () => ({}) }
+    const offTime = { id: 'off', timeInfo: {}, useViewTime: false, createQuery: () => ({}) }
+    const views = [{ layer: plain, filter: { where: 'ACTIVE = 1' } }, { layer: timed }, { layer: offTime }]
+    f.instance.state.mapView.view.allLayerViews = { find: fn => views.find(fn) }
+    f.instance.state.mapView.view.timeExtent = { start: 1, end: 2 }
+    assert.equal(f.instance.createLayerQuery(plain).where, "(TYPE = 'A') AND (ACTIVE = 1)")
+    assert.equal(f.instance.createLayerQuery(plain).timeExtent, undefined)
+    assert.equal(f.instance.createLayerQuery(timed).timeExtent, f.instance.state.mapView.view.timeExtent)
+    assert.equal(f.instance.createLayerQuery(timed).where, undefined)
+    assert.equal(f.instance.createLayerQuery(offTime).timeExtent, undefined)
+    // A view with no layer views yet must not break the query
+    f.instance.state.mapView.view.allLayerViews = undefined
+    assert.equal(f.instance.createLayerQuery(plain).where, "TYPE = 'A'")
+})
+
+test('clicking a record selects that record only, not the neighbors that touch it', async () => {
+    const f = fixture(async () => { throw new Error('the layer must not be searched again with the clicked shape') })
+    const parcels = { id: 'parcels', objectIdField: 'OID' }
+    f.instance.state.selectedLayer = parcels
+    f.instance.getCurrentActiveLayer = () => parcels
+    const graphics = []
+    f.instance.addSelectionGraphic = geometry => graphics.push(geometry)
+    const clicked = { attributes: { OID: 7 } }, shape = { type: 'polygon' }
+    f.instance.addClickedRecord(clicked, shape)
+    assert.equal(f.instance.state.selections.length, 1)
+    assert.equal(f.instance.state.selections[0].features[0], clicked)
+    assert.equal(f.instance.state.selectedFeatureCount, 1)
+    assert.equal(graphics[0], shape)
+    // Labels from the other address layer: that layer is searched with the clicked shape
+    const owners = { id: 'owners', objectIdField: 'OID' }
+    const searched = []
+    f.instance.getCurrentActiveLayer = () => owners
+    f.instance.addSelectedGeometry = geometry => searched.push(geometry)
+    f.instance.addClickedRecord(clicked, shape)
+    assert.equal(searched[0], shape)
+    assert.equal(f.instance.state.selections.length, 1)
+})
+
+test('the map click that finishes a drawing does not add a second selection', async () => {
+    const f = outsideFixture()
+    f.instance.props.config = { selectedLayerId: 'points', selectionMethod: 'both', enableGeometrySelection: true }
+    f.instance.state.selectedLayer = f.mapLayers.points
+    let hitTests = 0
+    f.instance.state.mapView.view.hitTest = async () => { hitTests++; return { results: [] } }
+    const click = { mapPoint: { x: 1, y: 2 }, stopPropagation() {} }
+    f.instance.lastSketchFinishedAt = Date.now()
+    await f.instance.onMapClick(click)
+    assert.equal(hitTests, 0)
+    f.instance.lastSketchFinishedAt = Date.now() - 5000
+    await f.instance.onMapClick(click)
+    assert.equal(hitTests, 1)
+    assert.match(read('src/runtime/widget.tsx'), /if \(event\.state !== "complete"\) return;\s+this\.lastSketchFinishedAt = Date\.now\(\);/)
+})
+
+test('the unused Selection layer setting is gone and the filter box is offered for layers outside the map', () => {
+    const setting = read('src/setting/setting.tsx')
+    assert.doesNotMatch(setting, /uiSelectionLayer/)
+    assert.doesNotMatch(setting, /onSelectionLayerChange/)
+    assert.match(setting, /onExternalWhereChange\(kind, evt\.target\.value\)/)
+    assert.match(setting, /returnCountOnly=true/)
+    assert.doesNotMatch(read('src/runtime/widget.tsx'), /selectionLayerId/)
 })

@@ -20,7 +20,8 @@ export function layerConfigKeys(kind: LayerKind) {
         id: `${prefix}LayerId`,
         source: `${prefix}LayerSource`,
         url: `${prefix}LayerUrl`,
-        dataSource: `${prefix}LayerDataSource`
+        dataSource: `${prefix}LayerDataSource`,
+        where: `${prefix}LayerWhere`
     }
 }
 
@@ -52,6 +53,23 @@ export function layerKey(config: any, kind: LayerKind): string {
         return url ? EXTERNAL_PREFIX + url : ''
     }
     return config?.[keys.id] || ''
+}
+
+/**
+ * The optional filter for a layer that is not in the map. A layer in the map takes its
+ * filter from the web map instead, so this is always '' for one.
+ */
+export function layerWhere(config: any, kind: LayerKind): string {
+    if (layerSource(config, kind) !== 'external') return ''
+    const text = String(config?.[layerConfigKeys(kind).where] ?? '').trim()
+    return text === '1=1' ? '' : text
+}
+
+/** Layer key plus its filter: two address types may read one service with different filters. */
+export function layerIdentity(config: any, kind: LayerKind): string {
+    const key = layerKey(config, kind)
+    const where = key ? layerWhere(config, kind) : ''
+    return where ? `${key}|${where}` : key
 }
 
 export function isExternalKey(key: string): boolean {

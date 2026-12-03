@@ -2,6 +2,24 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.6.0 (2026-12-03)
+
+### Added
+
+- First name and last name fields, requested on Esri Community. Each field mapping has an optional Last name field for data that keeps names in two fields. Labels, the preview, the Review list and the CSV show them together as "First Last", and Sort by name uses the last name. Leave it empty and nothing changes.
+- Filter (optional) for an address layer that is not in the map, with a Check filter button that reports how many records match. A layer in the map takes its filter from the web map; a layer outside the map had no way to get one. Picking data that carries its own filter brings that filter along. The same service can serve both address types with different filters.
+
+### Fixed
+
+- Clicking a record on the map selected that record and every neighbor sharing a boundary with it, because the layer was searched again with the record's shape. The clicked record is now the selection. When labels come from the other address layer, that layer is still searched with the clicked shape.
+- The map click that places a point or closes a drawn shape could arrive after the drawing finished and add a second, unwanted click selection on top of the drawn one. That click is now ignored.
+- Selection now matches what the map shows: a filter another widget put on the layer and the map's time extent are applied, so hidden records are not selected (playbook Section 12.16).
+
+### Changed
+
+- Removed the Selection layer setting. The widget never read it, so it only suggested a choice that did not exist: selection always runs on the address layer of the chosen address type.
+- The recipient name is built in one place (`runtime/name-field.ts`) for labels, CSV, sorting and duplicate checks.
+
 ## 1.5.0 (2026-12-02)
 
 ### Added

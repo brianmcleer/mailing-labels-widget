@@ -39,11 +39,14 @@ export interface Config {
     selectedLayerUrl?: string
     /** Data source picked in settings for the physical layer (app specific, not exported) */
     selectedLayerDataSource?: any
+    /** Optional SQL filter for a physical layer that is not in the map, e.g. STATUS = 'Current' */
+    selectedLayerWhere?: string
 
     /** Same three settings for the owner address layer */
     ownerLayerSource?: 'map' | 'external'
     ownerLayerUrl?: string
     ownerLayerDataSource?: any
+    ownerLayerWhere?: string
 
     /** Physical address field mappings */
     selectedFields?: FieldMappings
@@ -135,8 +138,11 @@ export type LabelFormat = 'avery5160' | 'avery5161' | 'avery5162' | 'avery5163' 
  * Field mapping interface for address components
  */
 export interface FieldMappings {
-    /** Field for recipient name */
+    /** Field for recipient name, or the first name when nameLast is set */
     name?: string
+
+    /** Optional last name field, for data that splits names into two fields */
+    nameLast?: string
 
     /** Custom text for name (when no field is available) */
     nameCustomText?: string
