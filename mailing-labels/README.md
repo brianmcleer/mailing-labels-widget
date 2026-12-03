@@ -38,6 +38,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 - Eight Avery formats: 5160, 5161, 5162, 5163, 5164, 5165 (full sheet), 5167 (return address, 80 per sheet), and 5168 (shipping, 4 per sheet)
 - Font sizes from 5pt to 16pt, with the smaller sizes useful for the tiny 5167 return-address label
 - Sort labels by name, city, state, or ZIP. ZIP sort produces the order USPS bulk mail expects
+- Rename the address parts to match your data (Suburb for City, Postcode for ZIP Code). The names show as the CSV column headings and in the Sort list
 - Names in one field or two: map a single name field, or a first name field plus an optional last name field. Two fields print as "First Last" and sort by last name
 - The default sort is configurable in the widget settings (Output defaults), so an app can open with Name (A to Z) preselected while users can still change it
 - Filter out empty records (confidential parcels) and duplicate labels, both on by default
@@ -95,7 +96,8 @@ Open the widget settings in the Builder and configure:
 3. **Geometry selection** - enable click selection, draw selection, or both. Optionally allow the widget to accept geometry from the Custom Draw widget.
 4. **Label format and font** - defaults for the dropdowns. Users can change these at runtime.
 5. **Geocode service URL** - paste your GeocodeServer URL to enable address search. A Test button verifies the service responds before saving.
-6. **Review list** - the **Show Review list** switch under Output defaults turns the feature on or off (on by default). When it is on, the optional **ID field (Review list)** under each field mapping picks the field users recognize records by, such as the parcel PID. It shows first on each row and is not printed.
+6. **Field names** - optional names for Name, Address 1, Address 2, City, State and ZIP Code. They are used for the CSV column headings, the Sort list and the rows in the settings panel. Leave a box empty to keep the default.
+7. **Review list** - the **Show Review list** switch under Output defaults turns the feature on or off (on by default). When it is on, the optional **ID field (Review list)** under each field mapping picks the field users recognize records by, such as the parcel PID. It shows first on each row and is not printed.
 
 ## Install
 
@@ -157,7 +159,7 @@ Version 1.1.5 connects helper headings, label-format descriptions, selection not
 
 ## Parcel search validation
 
-Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, services that ignore the selection shape, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
+Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, renamed address parts, services that ignore the selection shape, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
 
 ### Compact runtime layout
 

@@ -25,6 +25,7 @@ const { parcelWhere } = load('src/runtime/parcel-query.ts')
 const layerSource = load('src/runtime/layer-source.ts')
 const nameField = load('src/runtime/name-field.ts')
 const linked = load('src/runtime/linked-records.ts')
+const fieldLabels = load('src/runtime/field-labels.ts')
 const parcelSelection = load('src/runtime/parcel-selection.ts', { './layer-source': layerSource })
 const layer = { fields: [{ name: 'PARCEL', type: 'string' }, { name: 'ID', type: 'big-integer' }, { name: 'VALUE', type: 'double' }] }
 test('exact text query preserves leading zeros, escapes apostrophes and treats wildcards literally', () => {
@@ -65,6 +66,7 @@ function fixture(queryFeatures, extraImports = {}) {
         './layer-source': layerSource,
         './name-field': nameField,
         './linked-records': linked,
+        './field-labels': fieldLabels,
         './layout': load('src/runtime/layout.ts'),
         ...extraImports,
         '../config': { LABEL_FORMATS: { avery5160: { width: 189, height: 72, labelsPerRow: 3, rowsPerPage: 10 } } }
@@ -1099,4 +1101,45 @@ test('settings offer the link for layers outside the map and warn when a layer h
     }
     assert.match(setting, /const noShapes = info\?\.status === 'ok' && !info\.geometryType/)
     assert.doesNotMatch(read('src/runtime/linked-records.ts'), /from ['"](esri|jimu)/)
+})
+
+// ---- 1.8.0: the app builder can rename the address parts ----
+test('renamed address parts become the CSV headings; untouched ones keep the original headings', () => {
+    assert.equal(fieldLabels.csvHeaders({}).join(','), 'Name,Address1,Address2,City,State,Zip')
+    assert.equal(fieldLabels.csvHeaders(undefined).join(','), 'Name,Address1,Address2,City,State,Zip')
+    const config = { fieldLabels: { city: ' Suburb ', zip: 'Postcode', address1: 'Street, unit', name: '  ', state: 'The "State"' } }
+    assert.equal(fieldLabels.csvHeaders(config).join(','), 'Name,"Street, unit",Address2,Suburb,"The ""State""",Postcode')
+    assert.equal(fieldLabels.customLabel(config, 'city'), 'Suburb')
+    assert.equal(fieldLabels.customLabel(config, 'name'), '')
+    assert.equal(fieldLabels.customLabel({ fieldLabels: { city: 'x'.repeat(90) } }, 'city').length, fieldLabels.LABEL_MAX_LENGTH)
+    assert.equal(fieldLabels.customLabel({ fieldLabels: { city: 'Two\n lines' } }, 'city'), 'Two lines')
+    assert.match(read('src/runtime/widget.tsx'), /const headers = csvHeaders\(this\.props\.config\);/)
+})
+
+test('the Sort list and the help guide use the renamed address parts', () => {
+    const sortOptions = tree => collect(tree, n => n.type === 'Select' && n.props['aria-label'] === messages.sortLabels)[0].props.children.map(o => o.props.children)
+    const plain = standardsTree().tree
+    assert.deepEqual([...sortOptions(plain)], [messages.noSortSelectionOrder, messages.nameAZ, messages.cityAZ, messages.stateAZ, messages.zipUspsBulkMail])
+    const renamed = standardsTree(i => { i.props.config = { ...i.props.config, fieldLabels: { city: 'Suburb', zip: 'Postcode' } } }).tree
+    const labels = [...sortOptions(renamed)]
+    assert.equal(labels[1], messages.nameAZ)
+    assert.equal(labels[2], messages.sortByLabelAZ)   // the test translator leaves {label} unfilled; the real one fills it
+    assert.equal(labels[4], 'Postcode')
+    assert.match(messages.sortByLabelAZ, /\{label\}/)
+    const flags = { mapConnected: true, geometrySelection: true, addressSearch: false, ownerAddresses: false }
+    const t = (id, values) => String(messages[id]).replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m)
+    const format = zipLabel => help.buildHelpSections(t, { ...flags, zipLabel }).find(s => s.key === 'format').body.join(' ')
+    assert.ok(format('').includes(messages.zipUspsBulkMail))
+    assert.ok(format('Postcode').includes('Choose Postcode'))
+    assert.equal(format('Postcode').includes('ZIP'), false)
+})
+
+test('settings offer a name for each address part and show the new names on the mapping rows', () => {
+    const setting = read('src/setting/setting.tsx')
+    assert.match(setting, /LABEL_KEYS\.map\(key => this\.stackedRow\(this\.defaultFieldLabel\(key\)/)
+    assert.match(setting, /onFieldLabelChange\(key, evt\.target\.value\)/)
+    assert.match(setting, /this\.stackedRow\(this\.fieldLabel\('name'\)/)
+    assert.doesNotMatch(read('src/runtime/field-labels.ts'), /from ['"](esri|jimu)/)
+    const strings = load('src/setting/translations/default.ts').default
+    for (const id of ['fieldNamesTitle', 'fieldNamesHelp', 'fieldNameFor', 'sortByLabelAToZ']) assert.equal(typeof strings[id], 'string', id)
 })

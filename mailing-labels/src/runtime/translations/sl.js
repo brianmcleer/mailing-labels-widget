@@ -434,6 +434,8 @@ System.register([], function (e) {
         reviewRowCap: "Prikaz prve {shown} m {total}. Vnesite filter, da bi našli druge.",
         reviewNoMailingData: "(brez podatkov o pošti)",
         reviewAllRemoved: "Vsak izbran zapis je bil odstranjen na seznamu Pregleda. Obnovi nekaj zapisov, potem pa spet izvozi.",
+        sortByLabelAZ: "{label} (A → Z)",
+        helpFormat3Custom: "Use Sort labels to order the sheet. Choose {label} to sort by postal code.",
         layerHasNoShapes: "This address layer has no shapes, so records cannot be selected on the map. Ask the person who built this app to link it to a map layer in the widget settings.",
         layerFilterIgnored: "The address layer returned records from outside the selected area, so nothing was selected. Ask the person who built this app to link the layer to a map layer in the widget settings.",
         layerLinkMissing: "The map layer this widget selects on is not in the map. Ask the person who built this app to check the widget settings.",

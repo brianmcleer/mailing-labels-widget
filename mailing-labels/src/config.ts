@@ -68,6 +68,19 @@ export interface Config {
     /** Owner address field mappings (simplified - same structure as physical) */
     ownerFields?: FieldMappings
 
+    /**
+     * Names for the address parts, when the app builder renames them (Suburb, Postcode).
+     * Used for the CSV column headings, the Sort list and the settings rows. Empty keeps the default.
+     */
+    fieldLabels?: {
+        name?: string
+        address1?: string
+        address2?: string
+        city?: string
+        state?: string
+        zip?: string
+    }
+
     /** Whether geometry selection is enabled */
     enableGeometrySelection?: boolean
 

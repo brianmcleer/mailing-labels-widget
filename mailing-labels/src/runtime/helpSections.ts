@@ -20,6 +20,8 @@ export interface HelpFeatures {
   ownerAddresses: boolean
   /** An address layer is read from outside the map, so it can fail to load on its own. */
   outsideLayer?: boolean
+  /** The app builder's own name for the ZIP sort (Postcode, for example); '' when it was not renamed. */
+  zipLabel?: string
 }
 
 type T = (id: string, values?: Record<string, string>) => string
@@ -77,7 +79,8 @@ export function buildHelpSections (t: T, f: HelpFeatures): HelpSection[] {
     icon: 'grid-unit',
     title: t('helpFormatTitle'),
     intro: t('helpFormatIntro'),
-    body: [t('helpFormat1'), t('helpFormat2'), t('helpFormat3'), t('helpFormat4')]
+    // The guide names the sort exactly as the Sort list shows it (10.8 rule 2)
+    body: [t('helpFormat1'), t('helpFormat2'), f.zipLabel ? t('helpFormat3Custom', { label: f.zipLabel }) : t('helpFormat3'), t('helpFormat4')]
   })
 
   if (f.reviewList) {

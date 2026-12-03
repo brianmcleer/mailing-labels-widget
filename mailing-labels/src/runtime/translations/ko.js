@@ -434,6 +434,8 @@ System.register([], function (e) {
         reviewRowCap: "첫 번째 표시 {shown} 이름 * {total}. 다른 사람을 찾아내는 여과기에 있는 유형.",
         reviewNoMailingData: "(메일없이)",
         reviewAllRemoved: "선택된 기록은 검토 목록에서 제거되었습니다. 일부 레코드를 복원 한 다음 다시 내보내기.",
+        sortByLabelAZ: "{label} (A → Z)",
+        helpFormat3Custom: "Use Sort labels to order the sheet. Choose {label} to sort by postal code.",
         layerHasNoShapes: "This address layer has no shapes, so records cannot be selected on the map. Ask the person who built this app to link it to a map layer in the widget settings.",
         layerFilterIgnored: "The address layer returned records from outside the selected area, so nothing was selected. Ask the person who built this app to link the layer to a map layer in the widget settings.",
         layerLinkMissing: "The map layer this widget selects on is not in the map. Ask the person who built this app to check the widget settings.",

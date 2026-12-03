@@ -5,6 +5,8 @@ import { layerKey, layerWhere, layerLink, linkSignature, layerIdentity, isExtern
 import type { LayerLink } from './layer-source'
 import { LINK_MAX_RECORDS, uniqueLinkValues, linkWhereClauses, andWhere, attachShapes, linkKey, shapeFilterIgnored } from './linked-records'
 import { recipientName, recipientSortKey } from './name-field'
+import { csvHeaders, customLabel } from './field-labels'
+import type { LabelKey } from './field-labels'
 import ParcelSearch from './components/ParcelSearch'
 import ReviewList, { ReviewRow } from './components/ReviewList'
 import { JimuMapViewComponent, JimuMapView } from 'jimu-arcgis'
@@ -4133,7 +4135,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
         this.beacon?.action('export-csv');
 
-        const headers = ['Name', 'Address1', 'Address2', 'City', 'State', 'Zip'];
+        // Column headings: the defaults, or the names the app builder gave the address parts
+        const headers = csvHeaders(this.props.config);
         const csvContent = [headers.join(',')];
 
         features.forEach(feature => {
@@ -4819,7 +4822,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 reviewList: reviewListOn,
                 addressSearch: !!(this.props.config?.geocodeUrl && String(this.props.config.geocodeUrl).trim()),
                 ownerAddresses: showAddressTypeSelection,
-                outsideLayer: this.usesOutsideLayer()
+                outsideLayer: this.usesOutsideLayer(),
+                zipLabel: customLabel(this.props.config, 'zip')
             };
             children.push(jsx(HelpPopup, {
                 key: 'help-popup',
@@ -4952,7 +4956,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 ]
             })));
 
-            // Row: sort
+            // Row: sort. An address part the app builder renamed shows under its new name.
+            const sortLabel = (key: LabelKey, defaultId: string): string => {
+                const renamed = customLabel(this.props.config, key);
+                if (!renamed) return __t(defaultId);
+                return key === 'zip' ? renamed : __t("sortByLabelAZ", { label: renamed });
+            };
             outputRows.push(formRow('row-sort', __t("sort"), jsx('div', {
                 key: 'sort-wrap',
                 style: { flex: 1, minWidth: 0 },
@@ -4965,10 +4974,10 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     onChange: (e: any) => this.setState({ sortBy: e.target.value as State['sortBy'] }),
                     children: [
                         jsx(Option, { key: 'none', value: 'none', children: __t("noSortSelectionOrder") }),
-                        jsx(Option, { key: 'name', value: 'name', children: __t("nameAZ") }),
-                        jsx(Option, { key: 'city', value: 'city', children: __t("cityAZ") }),
-                        jsx(Option, { key: 'state', value: 'state', children: __t("stateAZ") }),
-                        jsx(Option, { key: 'zip', value: 'zip', children: __t("zipUspsBulkMail") })
+                        jsx(Option, { key: 'name', value: 'name', children: sortLabel('name', "nameAZ") }),
+                        jsx(Option, { key: 'city', value: 'city', children: sortLabel('city', "cityAZ") }),
+                        jsx(Option, { key: 'state', value: 'state', children: sortLabel('state', "stateAZ") }),
+                        jsx(Option, { key: 'zip', value: 'zip', children: sortLabel('zip', "zipUspsBulkMail") })
                     ]
                 })
             })));

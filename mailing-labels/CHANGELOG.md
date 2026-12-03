@@ -2,6 +2,13 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.8.0 (2026-12-03)
+
+### Added
+
+- Field names, requested on Esri Community. A new Field names section in the settings lets the app builder rename Name, Address 1, Address 2, City, State and ZIP Code, for example to Suburb and Postcode. The names become the CSV column headings, the entries in the Sort list, and the row labels in the field mapping. A box left empty keeps the default, so existing apps and CSV mail merges are unchanged.
+- The help guide names the ZIP sort the way the Sort list shows it when it has been renamed.
+
 ## 1.7.0 (2026-12-03)
 
 ### Fixed

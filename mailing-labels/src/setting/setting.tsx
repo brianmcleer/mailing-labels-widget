@@ -6,6 +6,7 @@ import { React, Immutable, DataSourceManager, DataSourceTypes, getAppStore } fro
 import { MapViewManager } from 'jimu-arcgis'
 import __i18nDefaults from './translations/default'
 import { __setIntl, __tc } from './i18n-t'
+import { LabelKey, LABEL_KEYS, LABEL_MAX_LENGTH, customLabel } from '../runtime/field-labels'
 import { LayerKind, layerConfigKeys, layerKey, layerSource, layerWhere, layerLink, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
 let __i18nIntl: any = null
 /** Provided by the Experience Builder bundler; declared here because the widget tsconfig loads no ambient types. */
@@ -28,6 +29,8 @@ interface Config {
     parcelSearchLayer?: 'physical' | 'owner'
     parcelSearchField?: string
     parcelSearchFieldAlias?: string
+    /** Names the app builder gave the address parts (see runtime/field-labels.ts) */
+    fieldLabels?: { [key: string]: string }
     selectedLayerId?: string
     ownerLayerId?: string // Separate layer for owner addresses
     // Layers that are not in the map (see runtime/layer-source.ts)
@@ -1005,8 +1008,27 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         company: 'fieldLabelCompany'
     }
 
+    /** The built-in name of an address part. */
+    private defaultFieldLabel = (key: string): string =>
+        key === 'name' ? __t("nameField")
+            : Setting.FIELD_LABEL_KEYS[key] ? __t(Setting.FIELD_LABEL_KEYS[key]) : key.charAt(0).toUpperCase() + key.slice(1)
+
+    /** The name shown for an address part: the app builder's own name when one is set. */
     private fieldLabel = (key: string): string =>
-        Setting.FIELD_LABEL_KEYS[key] ? __t(Setting.FIELD_LABEL_KEYS[key]) : key.charAt(0).toUpperCase() + key.slice(1)
+        (LABEL_KEYS.includes(key as LabelKey) && customLabel(this.state.config, key as LabelKey)) || this.defaultFieldLabel(key)
+
+    onFieldLabelChange = (key: LabelKey, value: string) => {
+        const current: any = this.state.config.fieldLabels || {}
+        const plain = typeof current.asMutable === 'function' ? current.asMutable() : { ...current }
+        this.updateConfig({ fieldLabels: { ...plain, [key]: (value || '').slice(0, LABEL_MAX_LENGTH) } })
+    }
+
+    /** A sort option as the widget will show it: renamed parts under their new name. */
+    private sortOptionLabel = (key: LabelKey, defaultId: string): string => {
+        const renamed = customLabel(this.state.config, key)
+        if (!renamed) return __t(defaultId)
+        return key === 'zip' ? renamed : __t("sortByLabelAToZ", { label: renamed })
+    }
 
     /** A label stacked above a full-width control. Keeps every input aligned in the narrow panel. */
     private stackedRow = (labelText: string, control: React.ReactNode, key?: string) => (
@@ -1258,7 +1280,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                             onChange={(evt: any) => onMap('nameCustomText', evt.target.value)}
                             aria-label={__t("uiCustomNameText")}
                         />)
-                    : this.stackedRow(__t("nameField"),
+                    : this.stackedRow(this.fieldLabel('name'),
                         this.fieldSelect(mappings.name, fields, (v) => onMap('name', v), __t("nameField2")))}
 
                 {!useCustom && this.stackedRow(__t("nameLastField"),
@@ -1416,6 +1438,23 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                             </SettingSection>
                         )}
 
+                        {/* Field names */}
+                        {(physicalKey || ownerKey) && (
+                            <SettingSection title={__t("fieldNamesTitle")}>
+                                {this.descRow(__t("fieldNamesHelp"))}
+                                {LABEL_KEYS.map(key => this.stackedRow(this.defaultFieldLabel(key),
+                                    <TextInput
+                                        className="ml-control"
+                                        size="sm"
+                                        maxLength={LABEL_MAX_LENGTH}
+                                        placeholder={this.defaultFieldLabel(key)}
+                                        value={(config.fieldLabels as any)?.[key] || ''}
+                                        onChange={(evt: any) => this.onFieldLabelChange(key, evt.target.value)}
+                                        aria-label={__t("fieldNameFor", { label: this.defaultFieldLabel(key) })}
+                                    />, `field-name-${key}`))}
+                            </SettingSection>
+                        )}
+
                         {/* Selection */}
                         {(physicalKey || ownerKey) && (
                             <SettingSection title={__t("uiSelection")}>
@@ -1481,10 +1520,10 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                                     aria-label={__t("uiDefaultLabelSort")}
                                 >
                                     <Option value="none">{__t("uiNoSortSelectionOrder")}</Option>
-                                    <Option value="name">{__t("uiNameAToZ")}</Option>
-                                    <Option value="city">{__t("uiCityAToZ")}</Option>
-                                    <Option value="state">{__t("uiStateAToZ")}</Option>
-                                    <Option value="zip">{__t("uiZipUspsBulkMail")}</Option>
+                                    <Option value="name">{this.sortOptionLabel('name', "uiNameAToZ")}</Option>
+                                    <Option value="city">{this.sortOptionLabel('city', "uiCityAToZ")}</Option>
+                                    <Option value="state">{this.sortOptionLabel('state', "uiStateAToZ")}</Option>
+                                    <Option value="zip">{this.sortOptionLabel('zip', "uiZipUspsBulkMail")}</Option>
                                 </Select>)}
                             {this.descRow(__t("theSortSelectedWhenTheWidget"))}
 
