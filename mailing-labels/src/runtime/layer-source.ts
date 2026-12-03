@@ -21,7 +21,11 @@ export function layerConfigKeys(kind: LayerKind) {
         source: `${prefix}LayerSource`,
         url: `${prefix}LayerUrl`,
         dataSource: `${prefix}LayerDataSource`,
-        where: `${prefix}LayerWhere`
+        where: `${prefix}LayerWhere`,
+        match: `${prefix}LayerMatch`,
+        linkLayerId: `${prefix}LayerLinkLayerId`,
+        linkField: `${prefix}LayerLinkField`,
+        keyField: `${prefix}LayerKeyField`
     }
 }
 
@@ -65,11 +69,42 @@ export function layerWhere(config: any, kind: LayerKind): string {
     return text === '1=1' ? '' : text
 }
 
-/** Layer key plus its filter: two address types may read one service with different filters. */
+export interface LayerLink {
+    /** The layer in the map that users select on. */
+    layerId: string
+    /** Field in that map layer holding the shared value, for example a parcel ID. */
+    linkField: string
+    /** Field in the address layer holding the same value. */
+    keyField: string
+}
+
+/**
+ * How records of a layer outside the map are found. Null (the default) means by their own
+ * shape. A link means: select on a map layer, then look up the records that share a value
+ * with the selected features. Used for tables with no shapes. Null until all three parts are set.
+ */
+export function layerLink(config: any, kind: LayerKind): LayerLink | null {
+    if (layerSource(config, kind) !== 'external') return null
+    const keys = layerConfigKeys(kind)
+    if (config?.[keys.match] !== 'link') return null
+    const link = {
+        layerId: String(config?.[keys.linkLayerId] ?? '').trim(),
+        linkField: String(config?.[keys.linkField] ?? '').trim(),
+        keyField: String(config?.[keys.keyField] ?? '').trim()
+    }
+    return link.layerId && link.linkField && link.keyField ? link : null
+}
+
+/** One string for a link, used in cache ids and change checks. */
+export function linkSignature(link: LayerLink | null): string {
+    return link ? `link:${link.layerId}:${link.linkField}:${link.keyField}` : ''
+}
+
+/** Layer key plus filter and link: everything that decides which records a layer gives. */
 export function layerIdentity(config: any, kind: LayerKind): string {
     const key = layerKey(config, kind)
-    const where = key ? layerWhere(config, kind) : ''
-    return where ? `${key}|${where}` : key
+    if (!key) return ''
+    return [key, layerWhere(config, kind), linkSignature(layerLink(config, kind))].filter(Boolean).join('|')
 }
 
 export function isExternalKey(key: string): boolean {

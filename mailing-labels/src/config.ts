@@ -41,12 +41,26 @@ export interface Config {
     selectedLayerDataSource?: any
     /** Optional SQL filter for a physical layer that is not in the map, e.g. STATUS = 'Current' */
     selectedLayerWhere?: string
+    /**
+     * How records of a physical layer that is not in the map are found. 'shape' (default):
+     * by their own shape. 'link': users select on a layer in the map (selectedLayerLinkLayerId)
+     * and records are looked up where selectedLayerKeyField equals that layer's
+     * selectedLayerLinkField. Needed for tables that have no shapes.
+     */
+    selectedLayerMatch?: 'shape' | 'link'
+    selectedLayerLinkLayerId?: string
+    selectedLayerLinkField?: string
+    selectedLayerKeyField?: string
 
     /** Same three settings for the owner address layer */
     ownerLayerSource?: 'map' | 'external'
     ownerLayerUrl?: string
     ownerLayerDataSource?: any
     ownerLayerWhere?: string
+    ownerLayerMatch?: 'shape' | 'link'
+    ownerLayerLinkLayerId?: string
+    ownerLayerLinkField?: string
+    ownerLayerKeyField?: string
 
     /** Physical address field mappings */
     selectedFields?: FieldMappings

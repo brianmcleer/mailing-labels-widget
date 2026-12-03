@@ -2,6 +2,22 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.7.0 (2026-12-03)
+
+### Fixed
+
+- A layer that is not in the map and has no shapes (a table) selected every record it held, up to the service limit, whatever was drawn. A table cannot be searched with a shape, and the service answers a shape search on one with all of its rows. The widget no longer sends that search: it says the layer has no shapes and selects nothing. The settings panel shows the same warning as soon as the layer is read.
+- A service that returns records from outside the selection shape is now caught. When most of what comes back lies outside the shape, nothing is selected and a message says so, instead of printing labels for everyone.
+
+### Added
+
+- Find records by a matching field in a map layer, for address layers that are not in the map. Choose the map layer to select on (for example parcels), the matching field in it and the matching field in the address layer (for example a parcel ID). Users select on the map layer and the widget looks up the records with the same values. This is how a table with no shapes, such as owner records, is used. Every owner of a selected parcel is returned, the parcels are outlined on the map, and drawing, clicking, address search, the Right Click and message action hand-offs and parcel selection all work through the link.
+- With a linked layer, parcel selection picks parcels on the linked map layer.
+
+### Changed
+
+- `manifest.json` `exbVersion` is 1.22.0. The test file looks for the Experience Builder 1.22 client by default.
+
 ## 1.6.0 (2026-12-03)
 
 ### Added

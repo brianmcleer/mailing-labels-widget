@@ -6,7 +6,7 @@ import { React, Immutable, DataSourceManager, DataSourceTypes, getAppStore } fro
 import { MapViewManager } from 'jimu-arcgis'
 import __i18nDefaults from './translations/default'
 import { __setIntl, __tc } from './i18n-t'
-import { LayerKind, layerConfigKeys, layerKey, layerSource, layerWhere, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
+import { LayerKind, layerConfigKeys, layerKey, layerSource, layerWhere, layerLink, normalizeLayerUrl, isExternalKey, urlOfKey, describeLayerDefinition } from '../runtime/layer-source'
 let __i18nIntl: any = null
 /** Provided by the Experience Builder bundler; declared here because the widget tsconfig loads no ambient types. */
 declare const require: any
@@ -35,10 +35,18 @@ interface Config {
     selectedLayerUrl?: string
     selectedLayerDataSource?: any
     selectedLayerWhere?: string
+    selectedLayerMatch?: 'shape' | 'link'
+    selectedLayerLinkLayerId?: string
+    selectedLayerLinkField?: string
+    selectedLayerKeyField?: string
     ownerLayerSource?: 'map' | 'external'
     ownerLayerUrl?: string
     ownerLayerDataSource?: any
     ownerLayerWhere?: string
+    ownerLayerMatch?: 'shape' | 'link'
+    ownerLayerLinkLayerId?: string
+    ownerLayerLinkField?: string
+    ownerLayerKeyField?: string
     /** Legacy: a "Selection layer" setting that the widget never used. Kept so old configs still load. */
     selectionLayerId?: string
     selectedFields?: {
@@ -387,6 +395,28 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
             url = url || ''
         }
         this.updateLayerConfig({ [keys.url]: url, [keys.dataSource]: selected, [keys.where]: where } as any)
+    }
+
+    /** Fields of a layer in the map, for the matching field list. */
+    private mapLayerFields = (layerId: string): any[] => {
+        const entry = this.state.availableLayers.find(item => item.id === layerId)
+        const fields = entry?.layer?.fields
+        if (!fields && entry?.layer?.load && entry.layer.loaded === false) {
+            // Loaded layers answer at once; a layer still loading fills the list when it is ready.
+            entry.layer.load().then(() => { if (!this.unmounted) this.forceUpdate() }).catch(() => { /* list stays empty */ })
+        }
+        return (fields || []).map((field: any) => ({ name: field.name, alias: field.alias || field.name, type: field.type }))
+    }
+
+    onLayerMatchChange = (kind: LayerKind, value: string) => {
+        this.updateLayerConfig({ [layerConfigKeys(kind).match]: value === 'link' ? 'link' : 'shape' } as any)
+    }
+
+    onLayerLinkChange = (kind: LayerKind, part: 'linkLayerId' | 'linkField' | 'keyField', value: string) => {
+        const keys = layerConfigKeys(kind)
+        // A new map layer has other fields, so its field choice starts over.
+        const extra = part === 'linkLayerId' ? { [keys.linkField]: '' } : {}
+        this.updateLayerConfig({ [keys[part]]: value || '', ...extra } as any)
     }
 
     /** Fields to offer in the field mapping for an address type, wherever its layer lives. */
@@ -1075,6 +1105,10 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         const picked = (config as any)[keys.dataSource]
         const pickedPlain = picked && typeof picked.asMutable === 'function' ? picked.asMutable({ deep: true }) : picked
         const check = this.state.filterCheck[kind]
+        const linkMode = (config as any)[keys.match] === 'link'
+        const linkLayerId: string = (config as any)[keys.linkLayerId] || ''
+        // A table: the service describes it without a geometry type
+        const noShapes = info?.status === 'ok' && !info.geometryType
         const problem = rawUrl && !url ? __t("layerSourceUrlInvalid")
             : !rawUrl && pickedPlain?.dataSourceId ? __t("layerSourceNoUrl")
                 : info?.status === 'error' ? info.message : ''
@@ -1140,6 +1174,54 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                     </SettingRow>
                 )}
                 {!!url && this.descRow(__t("layerFilterHelp"), `${kind}-external-where-help`)}
+
+                {!!url && noShapes && !linkMode && (
+                    <SettingRow flush>
+                        <Alert className="ml-alert" type="warning" withIcon text={__t("layerNoShapes")} />
+                    </SettingRow>
+                )}
+                {!!url && this.stackedRow(__t("layerMatchLabel"),
+                    <Select
+                        className="ml-control"
+                        size="sm"
+                        value={linkMode ? 'link' : 'shape'}
+                        onChange={(evt: any) => this.onLayerMatchChange(kind, evt.target.value)}
+                        aria-label={`${layerLabel}: ${__t("layerMatchLabel")}`}
+                    >
+                        <Option value="shape">{__t("layerMatchShape")}</Option>
+                        <Option value="link">{__t("layerMatchLink")}</Option>
+                    </Select>, `${kind}-match`)}
+                {!!url && this.descRow(__t("layerMatchHelp"), `${kind}-match-help`)}
+                {!!url && linkMode && (
+                    <>
+                        {this.stackedRow(__t("layerLinkLayer"),
+                            <Select
+                                className="ml-control"
+                                size="sm"
+                                value={linkLayerId}
+                                onChange={(evt: any) => this.onLayerLinkChange(kind, 'linkLayerId', evt.target.value)}
+                                aria-label={`${layerLabel}: ${__t("layerLinkLayer")}`}
+                            >
+                                <Option value="">{__t("uiSelectALayer")}</Option>
+                                {availableLayers.map(layer => (
+                                    <Option key={layer.id} value={layer.id}>{layer.title}</Option>
+                                ))}
+                            </Select>, `${kind}-link-layer`)}
+                        {this.stackedRow(__t("layerLinkField"),
+                            this.fieldSelect((config as any)[keys.linkField], linkLayerId ? this.mapLayerFields(linkLayerId) : [],
+                                (v) => this.onLayerLinkChange(kind, 'linkField', v), `${layerLabel}: ${__t("layerLinkField")}`),
+                            `${kind}-link-field`)}
+                        {this.stackedRow(__t("layerKeyField"),
+                            this.fieldSelect((config as any)[keys.keyField], info?.fields || [],
+                                (v) => this.onLayerLinkChange(kind, 'keyField', v), `${layerLabel}: ${__t("layerKeyField")}`),
+                            `${kind}-key-field`)}
+                        {!layerLink(config, kind) && (
+                            <SettingRow flush>
+                                <Alert className="ml-alert" type="warning" withIcon text={__t("layerLinkIncomplete")} />
+                            </SettingRow>
+                        )}
+                    </>
+                )}
             </>
         )
     }

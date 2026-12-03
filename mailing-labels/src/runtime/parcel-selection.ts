@@ -1,4 +1,4 @@
-import { layerKey } from './layer-source'
+import { layerKey, layerLink } from './layer-source'
 
 export interface SelectedParcel {
     id: string
@@ -11,8 +11,11 @@ export interface SelectedParcel {
  *  falling back to the other address layer when the chosen one is not set.
  *  Returns a layer key: a map layer id, or 'url:' + service URL for a layer that is not in the map. */
 export function inheritedParcelLayerId(config: any): string {
-    const physical = layerKey(config, 'physical')
-    const owner = layerKey(config, 'owner')
+    // An address layer that is linked to a map layer is selected through that map layer,
+    // so that map layer is where parcels are picked.
+    const parcelKey = (kind: 'physical' | 'owner'): string => layerLink(config, kind)?.layerId || layerKey(config, kind)
+    const physical = parcelKey('physical')
+    const owner = parcelKey('owner')
     return config?.parcelSearchLayer === 'physical' ? physical || owner : owner || physical
 }
 

@@ -1,7 +1,9 @@
 import { React, AllWidgetProps, css, jsx, appActions } from 'jimu-core'
 import { SELECTION_ORDER, showParcelSelection } from './layout'
 import { inheritedParcelLayerId } from './parcel-selection'
-import { layerKey, layerWhere, layerIdentity, isExternalKey, urlOfKey } from './layer-source'
+import { layerKey, layerWhere, layerLink, linkSignature, layerIdentity, isExternalKey, urlOfKey } from './layer-source'
+import type { LayerLink } from './layer-source'
+import { LINK_MAX_RECORDS, uniqueLinkValues, linkWhereClauses, andWhere, attachShapes, linkKey, shapeFilterIgnored } from './linked-records'
 import { recipientName, recipientSortKey } from './name-field'
 import ParcelSearch from './components/ParcelSearch'
 import ReviewList, { ReviewRow } from './components/ReviewList'
@@ -379,6 +381,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     private externalLayers: { [id: string]: any } = {};
     /** When the last drawn shape finished, to ignore the map click that finished it. */
     private lastSketchFinishedAt = 0;
+    /** Layers whose records are found through a map layer (a shared value) instead of by shape. */
+    private layerLinks = new Map<any, LayerLink>();
+    /** A specific reason the last selection failed; shown in place of the generic message. */
+    private selectionProblem: string | null = null;
+    private selectionProblemAt = 0;
     /** Bumped on every layer lookup so a slow load cannot overwrite a newer choice. */
     private layerResolveToken = 0;
 
@@ -680,6 +687,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             try { this.externalLayers[url]?.destroy?.() } catch (error) { /* already destroyed */ }
         });
         this.externalLayers = {};
+        this.layerLinks.clear();
     }
 
     handleWidgetClose = () => {
@@ -1061,6 +1069,15 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     showMessage = (type: 'success' | 'error' | 'warning' | 'info', text: string) => {
+        // A selection that failed for a known reason says why, in place of "failed to select".
+        if (this.selectionProblem) {
+            // Only for the message that follows the failure, never a later unrelated one
+            if (Date.now() - this.selectionProblemAt < 3000) {
+                type = 'error'
+                text = this.selectionProblem
+            }
+            this.selectionProblem = null
+        }
         this.setState({ userMessage: { type, text } })
         setTimeout(() => {
             this.setState({ userMessage: { type: null, text: '' } })
@@ -1514,7 +1531,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             query.outFields = ['*'];
             if (event.detail?.parcel) query.num = Math.min(this.props.config?.maxRecords || 2000, 2000);
 
-            const result = await layer.queryFeatures(query);
+            const result = await this.runLayerQuery(layer, query);
             if (!isCurrent()) return;
 
             if (result.features && result.features.length > 0) {
@@ -1680,7 +1697,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     query.returnGeometry = true;
                     query.outFields = ['*'];
 
-                    const result = await layer.queryFeatures(query);
+                    const result = await this.runLayerQuery(layer, query);
 
                     if (result.features && result.features.length > 0) {
                         await this.highlightSelectedFeatures(result.features);
@@ -1764,28 +1781,130 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         return query;
     }
 
-    /** Cache id for a layer outside the map: its URL and its filter. */
-    private externalId = (url: string, where: string): string => (where ? `${url}|${where}` : url);
+    /** Cache id for a layer outside the map: its URL, its filter and how its records are found. */
+    private externalId = (url: string, where: string, link: LayerLink | null = null): string =>
+        [url, where, linkSignature(link)].filter(Boolean).join('|');
 
     /** Load (once) the feature layer behind a URL. Resolves to null when it cannot be loaded. */
-    private loadExternalLayer = async (url: string, where: string = ''): Promise<any> => {
-        const id = this.externalId(url, where);
+    private loadExternalLayer = async (url: string, where: string = '', link: LayerLink | null = null): Promise<any> => {
+        const id = this.externalId(url, where, link);
         let layer = this.externalLayers[id];
         if (!layer) {
             layer = new FeatureLayer({ url, outFields: ['*'], listMode: 'hide', ...(where ? { definitionExpression: where } : {}) });
             this.externalLayers[id] = layer;
+            if (link) this.layerLinks.set(layer, link);
         }
         try {
             await layer.load();
             return layer;
         } catch (error) {
             if (this.externalLayers[id] === layer) delete this.externalLayers[id];
+            this.layerLinks.delete(layer);
             return null;
         }
     }
 
+    /** A layer with no shapes (a table) cannot be searched with a shape. */
+    private hasNoShapes = (layer: any): boolean => !!layer && (layer.isTable === true || !layer.geometryType);
+
+    /** Stop a selection with a reason the user can act on. See showMessage. */
+    private failSelection = (messageId: string): never => {
+        this.selectionProblem = __t(messageId);
+        this.selectionProblemAt = Date.now();
+        throw new Error(messageId);
+    }
+
+    /**
+     * Run a selection query. Three cases:
+     * - The layer is linked to a map layer: select there, then look the records up (queryLinkedRecords).
+     * - A layer outside the map with no shapes and no link: nothing can be selected on the map, say so.
+     * - Anything else: ask the layer, then make sure a layer outside the map really applied the shape.
+     *   A service that ignores it returns every record it has, which would print labels for everyone.
+     */
+    private runLayerQuery = async (layer: any, query: any): Promise<any> => {
+        if (!query?.geometry) return layer.queryFeatures(query);
+        const link = this.layerLinks.get(layer);
+        if (link) return this.queryLinkedRecords(layer, link, query);
+        if (!this.isOutsideMap(layer)) return layer.queryFeatures(query);
+        if (this.hasNoShapes(layer)) this.failSelection('layerHasNoShapes');
+
+        const result = await layer.queryFeatures(query);
+        const features: any[] = result?.features || [];
+        if (features.length >= 10) {
+            let checked = 0;
+            let inside = 0;
+            try {
+                for (const feature of features) {
+                    if (!feature.geometry) continue;
+                    checked++;
+                    if (geometryEngine.intersects(query.geometry, feature.geometry)) inside++;
+                }
+            } catch (error) {
+                checked = 0; // shapes that cannot be compared here prove nothing
+            }
+            if (shapeFilterIgnored(checked, inside)) {
+                console.warn('[Mailing Labels] The service returned records outside the selection shape.', { url: layer.url, returned: features.length, inside });
+                this.failSelection('layerFilterIgnored');
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Records of a linked layer for a selection shape: select on the map layer, collect the
+     * shared values, fetch the records that hold them, and give each record the shape it was
+     * found through so it can be outlined.
+     */
+    private queryLinkedRecords = async (layer: any, link: LayerLink, query: any): Promise<any> => {
+        const view = this.state.mapView?.view;
+        const mapLayer = view?.map?.findLayerById(link.layerId);
+        if (!mapLayer) this.failSelection('layerLinkMissing');
+        await mapLayer.load?.();
+
+        const shapeQuery = this.createLayerQuery(mapLayer);
+        shapeQuery.geometry = query.geometry;
+        shapeQuery.spatialRelationship = query.spatialRelationship || 'intersects';
+        shapeQuery.returnGeometry = true;
+        shapeQuery.outFields = [link.linkField];
+        if (view?.spatialReference) shapeQuery.outSpatialReference = view.spatialReference;
+        if (query.num) shapeQuery.num = query.num;
+        const shapes = await mapLayer.queryFeatures(shapeQuery);
+
+        const shapeByKey: { [key: string]: any } = {};
+        for (const feature of shapes?.features || []) {
+            const key = linkKey(feature.attributes?.[link.linkField]);
+            if (key && !shapeByKey[key]) shapeByKey[key] = feature.geometry;
+        }
+        const values = uniqueLinkValues(shapes?.features || [], link.linkField);
+        if (!values.length) return { features: [], exceededTransferLimit: false };
+
+        const keyField = (layer.fields || []).find((field: any) => field.name === link.keyField);
+        let clauses: string[] = [];
+        try {
+            clauses = linkWhereClauses(keyField, values);
+        } catch (error) {
+            this.failSelection('layerLinkConfiguration');
+        }
+
+        const records: any[] = [];
+        let limited = !!shapes?.exceededTransferLimit;
+        for (const clause of clauses) {
+            const recordQuery = this.createLayerQuery(layer);
+            recordQuery.where = andWhere(recordQuery.where, clause);
+            recordQuery.outFields = ['*'];
+            recordQuery.returnGeometry = !this.hasNoShapes(layer);
+            const page = await layer.queryFeatures(recordQuery);
+            records.push(...(page?.features || []));
+            if (page?.exceededTransferLimit) limited = true;
+            if (records.length >= LINK_MAX_RECORDS) { limited = true; break; }
+        }
+        return { features: attachShapes(records.slice(0, LINK_MAX_RECORDS), link.keyField, shapeByKey), exceededTransferLimit: limited };
+    }
+
     /** The parcel layer when it is one of the layers outside the map; undefined when it is in the map. */
     private outsideParcelLayer = (): any => {
+        // A linked layer is picked through its map layer, so there is nothing to hand over.
+        if (!isExternalKey(inheritedParcelLayerId(this.props.config))) return undefined;
         const usePhysical = this.props.config?.parcelSearchLayer === 'physical' && !!layerKey(this.props.config, 'physical');
         const layer = usePhysical ? this.state.selectedLayer : this.state.ownerLayer;
         return this.isOutsideMap(layer) ? layer : undefined;
@@ -1796,35 +1915,37 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (!view) return
 
         const config = this.props.config
-        const physicalKey = layerKey(config, 'physical')
-        const physicalWhere = layerWhere(config, 'physical')
+        const describe = (kind: 'physical' | 'owner') => ({ key: layerKey(config, kind), where: layerWhere(config, kind), link: layerLink(config, kind) })
+        const physicalSpec = describe('physical')
         // If no specific owner layer is set, use the same layer for both
-        const ownOwnerKey = layerKey(config, 'owner')
-        const ownerKey = ownOwnerKey || physicalKey
-        const ownerWhere = ownOwnerKey ? layerWhere(config, 'owner') : physicalWhere
+        const ownOwner = describe('owner')
+        const ownerSpec = ownOwner.key ? ownOwner : physicalSpec
         const token = ++this.layerResolveToken
 
         // undefined means "a layer outside the map that still has to load"
-        const immediate = (key: string, where: string): any => {
-            if (!key) return null
-            if (!isExternalKey(key)) return view.map.findLayerById(key) || null
-            const cached = this.externalLayers[this.externalId(urlOfKey(key), where)]
+        const immediate = (spec: { key: string, where: string, link: LayerLink | null }): any => {
+            if (!spec.key) return null
+            if (!isExternalKey(spec.key)) return view.map.findLayerById(spec.key) || null
+            const cached = this.externalLayers[this.externalId(urlOfKey(spec.key), spec.where, spec.link)]
             return cached?.loaded ? cached : undefined
         }
 
-        const physical = immediate(physicalKey, physicalWhere)
-        const owner = immediate(ownerKey, ownerWhere)
+        const physical = immediate(physicalSpec)
+        const owner = immediate(ownerSpec)
         this.setState({ selectedLayer: physical || null, ownerLayer: owner || null })
         if (physical !== undefined && owner !== undefined) return
 
-        const resolve = (key: string, where: string, value: any): Promise<any> =>
-            value !== undefined ? Promise.resolve(value) : this.loadExternalLayer(urlOfKey(key), where)
+        const resolve = (spec: { key: string, where: string, link: LayerLink | null }, value: any): Promise<any> =>
+            value !== undefined ? Promise.resolve(value) : this.loadExternalLayer(urlOfKey(spec.key), spec.where, spec.link)
 
-        Promise.all([resolve(physicalKey, physicalWhere, physical), resolve(ownerKey, ownerWhere, owner)]).then(([selectedLayer, ownerLayer]) => {
+        Promise.all([resolve(physicalSpec, physical), resolve(ownerSpec, owner)]).then(([selectedLayer, ownerLayer]) => {
             if (token !== this.layerResolveToken) return
             this.setState({ selectedLayer, ownerLayer })
             if ((physical === undefined && !selectedLayer) || (owner === undefined && !ownerLayer)) {
                 this.showMessage('error', __t('layerSourceLoadFailed'))
+            } else if ([selectedLayer, ownerLayer].some(layer => this.isOutsideMap(layer) && this.hasNoShapes(layer) && !this.layerLinks.get(layer))) {
+                // Tell the app builder at once, not at the first selection
+                this.showMessage('error', __t('layerHasNoShapes'))
             }
         })
     }
@@ -2337,14 +2458,18 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             query.returnGeometry = true
             query.num = 1
 
-            const result = await layer.queryFeatures(query)
-            const feature = result.features?.[0]
-            if (!feature?.geometry) return
+            const result = await this.runLayerQuery(layer, query)
+            // One record for a layer searched by shape. A linked layer can hold several
+            // records for the one clicked map feature (several owners), and all of them count.
+            const found: any[] = this.layerLinks.get(layer) ? (result.features || []) : (result.features || []).slice(0, 1)
+            const shape = found.find(item => item?.geometry)?.geometry
+            if (!found.length || !shape) return
 
-            await this.highlightSelectedFeatures([feature])
-            this.addClickedRecord(feature, feature.geometry)
+            await this.highlightSelectedFeatures(found)
+            this.addClickedRecords(found, shape)
         } catch (error) {
-            // Handle silently
+            // A known problem (no shapes, missing map layer) still has to reach the user
+            if (this.selectionProblem) this.showMessage('error', this.selectionProblem)
         }
     }
 
@@ -2354,9 +2479,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
      * shape would also return every neighbor that shares a boundary with it. When the labels
      * come from the other address layer, that layer is searched with the clicked shape.
      */
-    private addClickedRecord = (feature: any, geometry: any) => {
+    private addClickedRecord = (feature: any, geometry: any) => this.addClickedRecords(feature ? [feature] : [], geometry)
+
+    private addClickedRecords = (features: any[], geometry: any) => {
         const layer = this.getCurrentActiveLayer()
-        if (!feature || !geometry || !layer) return
+        if (!features.length || !geometry || !layer) return
         if (layer !== this.state.selectedLayer) {
             this.addSelectedGeometry(geometry)
             return
@@ -2368,8 +2495,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const selection: Selection = {
             selectionId,
             geometry,
-            featureObjectIds: [feature.attributes?.[objectIdField]],
-            features: [feature]
+            featureObjectIds: features.map(item => item.attributes?.[objectIdField]),
+            features
         }
         const newSelections = [...this.state.selections, selection]
         this.addSelectionGraphic(geometry)
@@ -2398,7 +2525,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             query.returnGeometry = true;
             query.outFields = ['*'];
 
-            const result = await layer.queryFeatures(query);
+            const result = await this.runLayerQuery(layer, query);
 
             // Generate selection ID
             const selectionId = `selection_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -2826,7 +2953,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             query.outFields = ['*'];
             query.num = 1; // Only need the first feature
 
-            const result = await layer.queryFeatures(query);
+            const result = await this.runLayerQuery(layer, query);
 
             if (!result.features || result.features.length === 0) {
                 this.showMessage('info', __t("noFeatureFoundAtThisLocation"));
@@ -3463,7 +3590,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             query.returnGeometry = true;
             query.outFields = ['*'];
 
-            const result = await layer.queryFeatures(query);
+            const result = await this.runLayerQuery(layer, query);
             const features = result?.features || [];
 
             if (!features.length) {
@@ -4282,7 +4409,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     query.returnGeometry = true;
                     query.outFields = ['*'];
 
-                    const result = await layer.queryFeatures(query);
+                    const result = await this.runLayerQuery(layer, query);
 
                     if (result.features && result.features.length > 0) {
                         allFeatures.push(...result.features);

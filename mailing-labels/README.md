@@ -63,6 +63,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 - The physical and owner address layers can each come from data that is not in the web map, so the map does not need extra layers just for labels
 - Pick the layer from the data added to the app, or paste the REST URL of one feature layer
 - Optional filter for that layer (for example `STATUS = 'Current'`), with a Check filter button that shows how many records match
+- Tables with no shapes work too, such as owner records: link the table to a layer in the map by a matching field (for example a parcel ID). Users select on the map layer and the widget looks up the matching records
 - Selection, address search, parcel selection, the Review list and every export work the same; selected features are outlined on the map
 
 ### Help
@@ -79,7 +80,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 
 ## Requirements
 
-- ArcGIS Experience Builder Developer Edition 1.20 or 1.21. The included editor configuration is tailored to the 1.21 pnpm layout.
+- ArcGIS Experience Builder Developer Edition 1.20 to 1.22. The included editor configuration is tailored to the pnpm layout used since 1.21.
 - The data source must be a **Feature Layer**, either a layer in the map or one that is not in the map (picked from the app's data or given as a REST URL). Map services and related tables are not supported. If your mailing data lives in a related table, publish that table as a feature layer to your Portal as a workaround.
 - Selection is capped at 2,000 records to keep export times reasonable.
 - jsPDF is declared in the widget's `package.json` and is installed by Experience Builder's client-level `pnpm ci`. Do not run `npm install` inside the widget folder.
@@ -90,7 +91,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 Open the widget settings in the Builder and configure:
 
 1. **Map widget selection** - choose which map the widget should listen to.
-2. **Layer and field mapping** - for each address type choose the **Layer source**: **A layer in the map**, or **A layer that is not in the map** to keep the map free of extra layers. For a layer that is not in the map, pick it under **Data added to this app** or paste its **REST service URL** (one layer, ending in a layer number such as `/FeatureServer/0`). Then pick the feature layer that holds the address data and map its fields to Name, Address Line 1, Address Line 2, City, State, ZIP, and Country. Optionally configure a second owner layer if your data has separate property-owner records.
+2. **Layer and field mapping** - for each address type choose the **Layer source**: **A layer in the map**, or **A layer that is not in the map** to keep the map free of extra layers. For a layer that is not in the map, pick it under **Data added to this app** or paste its **REST service URL** (one layer, ending in a layer number such as `/FeatureServer/0`). If that layer is a table with no shapes, set **Find records by** to **A matching field in a map layer** and pick the map layer and the two matching fields. Then pick the feature layer that holds the address data and map its fields to Name, Address Line 1, Address Line 2, City, State, ZIP, and Country. Optionally configure a second owner layer if your data has separate property-owner records.
 3. **Geometry selection** - enable click selection, draw selection, or both. Optionally allow the widget to accept geometry from the Custom Draw widget.
 4. **Label format and font** - defaults for the dropdowns. Users can change these at runtime.
 5. **Geocode service URL** - paste your GeocodeServer URL to enable address search. A Test button verifies the service responds before saving.
@@ -156,7 +157,7 @@ Version 1.1.5 connects helper headings, label-format descriptions, selection not
 
 ## Parcel search validation
 
-Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.21/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
+Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, services that ignore the selection shape, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
 
 ### Compact runtime layout
 

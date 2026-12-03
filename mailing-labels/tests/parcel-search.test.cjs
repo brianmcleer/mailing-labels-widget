@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
-const client = process.env.EXB_CLIENT || 'C:/arcgis-experience-builder-1.21/client'
+const client = process.env.EXB_CLIENT || 'C:/arcgis-experience-builder-1.22/client'
 const sdkRequire = createRequire(path.join(client, 'package.json'))
 const ts = sdkRequire('typescript')
 const root = path.resolve(__dirname, '..')
@@ -24,6 +24,7 @@ function load(file, imports = {}) {
 const { parcelWhere } = load('src/runtime/parcel-query.ts')
 const layerSource = load('src/runtime/layer-source.ts')
 const nameField = load('src/runtime/name-field.ts')
+const linked = load('src/runtime/linked-records.ts')
 const parcelSelection = load('src/runtime/parcel-selection.ts', { './layer-source': layerSource })
 const layer = { fields: [{ name: 'PARCEL', type: 'string' }, { name: 'ID', type: 'big-integer' }, { name: 'VALUE', type: 'double' }] }
 test('exact text query preserves leading zeros, escapes apostrophes and treats wildcards literally', () => {
@@ -63,6 +64,7 @@ function fixture(queryFeatures, extraImports = {}) {
         './parcel-selection': parcelSelection,
         './layer-source': layerSource,
         './name-field': nameField,
+        './linked-records': linked,
         './layout': load('src/runtime/layout.ts'),
         ...extraImports,
         '../config': { LABEL_FORMATS: { avery5160: { width: 189, height: 72, labelsPerRow: 3, rowsPerPage: 10 } } }
@@ -559,14 +561,16 @@ test('a REST layer definition is described with the Maps SDK field and geometry 
 function outsideFixture(options = {}) {
     const created = []
     class FeatureLayer {
-        constructor(properties) { Object.assign(this, properties); this.loaded = false; this.objectIdField = 'OID'; this.queries = []; created.push(this) }
+        constructor(properties) { Object.assign(this, properties); this.loaded = false; this.objectIdField = 'OID'; this.queries = []
+            this.geometryType = 'geometryType' in options ? options.geometryType : 'polygon'; this.fields = options.fields || []; created.push(this) }
         async load() { if (options.fail) throw new Error('offline'); this.loaded = true; return this }
-        createQuery() { return { where: '1=1' } }
-        async queryFeatures(query) { this.queries.push(query); return { features: options.features || [] } }
+        createQuery() { return { where: this.definitionExpression || '1=1' } }
+        async queryFeatures(query) { this.queries.push(query); return options.answer ? options.answer(query, this) : { features: options.features || [] } }
         destroy() { this.destroyed = true }
     }
     class Polygon { constructor(properties) { Object.assign(this, properties); this.type = 'polygon' } }
-    const f = fixture(async () => ({ features: [] }), { 'esri/layers/FeatureLayer': FeatureLayer, 'esri/geometry/Polygon': Polygon })
+    const f = fixture(async () => ({ features: [] }), { 'esri/layers/FeatureLayer': FeatureLayer, 'esri/geometry/Polygon': Polygon,
+        ...(options.intersects ? { 'esri/geometry/geometryEngine': { intersects: options.intersects } } : {}) })
     const mapLayers = { points: { id: 'points', objectIdField: 'OID', createQuery: () => ({}) } }
     const messages = []
     f.instance.showMessage = (type, text) => messages.push([type, text])
@@ -947,4 +951,152 @@ test('the unused Selection layer setting is gone and the filter box is offered f
     assert.match(setting, /onExternalWhereChange\(kind, evt\.target\.value\)/)
     assert.match(setting, /returnCountOnly=true/)
     assert.doesNotMatch(read('src/runtime/widget.tsx'), /selectionLayerId/)
+})
+
+// ---- 1.7.0: tables and other layers that cannot be searched by shape ----
+test('link values are collected once, matched as text, and turned into safe WHERE clauses', () => {
+    const features = [{ attributes: { PID: 12 } }, { attributes: { PID: '12 ' } }, { attributes: { PID: null } }, { attributes: { PID: "O'Brien" } }, {}]
+    assert.deepEqual([...linked.uniqueLinkValues(features, 'PID')], ['12', "O'Brien"])
+    assert.deepEqual([...linked.linkWhereClauses({ name: 'PARCEL_ID', type: 'string' }, ['12', "O'Brien"])], ["PARCEL_ID IN ('12', 'O''Brien')"])
+    // Number fields take numbers only, and big ids keep every digit
+    assert.deepEqual([...linked.linkWhereClauses({ name: 'PID', type: 'big-integer' }, ['9223372036854775807', '1 OR 1=1', 'abc'])], ['PID IN (9223372036854775807)'])
+    assert.equal(linked.linkWhereClauses({ name: 'PID', type: 'integer' }, Array.from({ length: 450 }, (_, i) => String(i))).length, 3)
+    assert.equal(linked.linkWhereClauses({ name: 'PID', type: 'integer' }, ['x']).length, 0)
+    for (const bad of [undefined, { name: 'PID; DROP', type: 'string' }, { name: 'SHAPE', type: 'geometry' }, { name: 'WHEN', type: 'date' }]) {
+        assert.throws(() => linked.linkWhereClauses(bad, ['1']), /layerLinkConfiguration/)
+    }
+    assert.equal(linked.andWhere('1=1', 'PID IN (1)'), 'PID IN (1)')
+    assert.equal(linked.andWhere("STATUS = 'Current'", 'PID IN (1)'), "(STATUS = 'Current') AND (PID IN (1))")
+    const records = [{ attributes: { K: '12' } }, { attributes: { K: 99 } }, { attributes: { K: '12' }, geometry: 'own' }]
+    linked.attachShapes(records, 'K', { 12: 'parcel-12' })
+    assert.deepEqual(records.map(r => r.geometry), ['parcel-12', undefined, 'own'])
+    // Only a gross mismatch counts as an ignored shape filter
+    assert.equal(linked.shapeFilterIgnored(2000, 3), true)
+    assert.equal(linked.shapeFilterIgnored(40, 38), false)
+    assert.equal(linked.shapeFilterIgnored(4, 0), false)
+})
+
+test('a link needs all three parts, changes the layer identity, and moves parcel picking to the map layer', () => {
+    const base = { ownerLayerSource: 'external', ownerLayerUrl: URL0, ownerLayerMatch: 'link', ownerLayerLinkLayerId: 'parcels', ownerLayerLinkField: 'PID', ownerLayerKeyField: 'PARCEL_ID' }
+    assert.deepEqual({ ...layerSource.layerLink(base, 'owner') }, { layerId: 'parcels', linkField: 'PID', keyField: 'PARCEL_ID' })
+    assert.equal(layerSource.layerLink({ ...base, ownerLayerKeyField: '' }, 'owner'), null)
+    assert.equal(layerSource.layerLink({ ...base, ownerLayerMatch: 'shape' }, 'owner'), null)
+    assert.equal(layerSource.layerLink({ ...base, ownerLayerSource: 'map' }, 'owner'), null)
+    assert.equal(layerSource.layerLink(base, 'physical'), null)
+    assert.notEqual(layerSource.layerIdentity(base, 'owner'), layerSource.layerIdentity({ ...base, ownerLayerMatch: 'shape' }, 'owner'))
+    assert.equal(parcelSelection.inheritedParcelLayerId(base), 'parcels')
+    assert.equal(parcelSelection.inheritedParcelLayerId({ ...base, ownerLayerMatch: 'shape' }), 'url:' + URL0)
+})
+
+test('a table with no shapes is never searched by shape: the user is told why and nothing is selected', async () => {
+    const f = outsideFixture({ geometryType: '', features: Array.from({ length: 2000 }, (_, i) => ({ attributes: { OID: i } })) })
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    // Said once on load, for the app builder
+    assert.deepEqual(f.messages.map(m => m[1]), [messages.layerHasNoShapes])
+    const table = f.created[0]
+    const shown = []
+    delete f.instance.showMessage
+    f.instance.showMessage = Object.getPrototypeOf(f.instance).showMessage || f.instance.showMessage
+    const query = { geometry: { type: 'polyline' }, spatialRelationship: 'intersects' }
+    await assert.rejects(() => f.instance.runLayerQuery(table, query), /layerHasNoShapes/)
+    assert.equal(table.queries.length, 0)
+    assert.equal(f.instance.selectionProblem, messages.layerHasNoShapes)
+    // A query with no shape (print everything) still works on a table
+    await f.instance.runLayerQuery(table, { where: '1=1' })
+    assert.equal(table.queries.length, 1)
+})
+
+test('a service that ignores the selection shape is caught instead of selecting every record', async () => {
+    const everything = Array.from({ length: 2000 }, (_, i) => ({ attributes: { OID: i }, geometry: { id: i } }))
+    const ignoring = outsideFixture({ features: everything, intersects: (shape, geometry) => geometry.id < 3 })
+    ignoring.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    ignoring.instance.findSelectedLayer(ignoring.instance.state.mapView)
+    await ignoring.settle()
+    await assert.rejects(() => ignoring.instance.runLayerQuery(ignoring.created[0], { geometry: { type: 'polyline' } }), /layerFilterIgnored/)
+    assert.equal(ignoring.instance.selectionProblem, messages.layerFilterIgnored)
+    // An honest service: what it returns is kept as it is, edge cases included
+    const honest = outsideFixture({ features: everything.slice(0, 40), intersects: (shape, geometry) => geometry.id !== 7 })
+    honest.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0 }
+    honest.instance.findSelectedLayer(honest.instance.state.mapView)
+    await honest.settle()
+    const result = await honest.instance.runLayerQuery(honest.created[0], { geometry: { type: 'polyline' } })
+    assert.equal(result.features.length, 40)
+    // Layers in the map are not second-guessed
+    const mapLayer = { queryFeatures: async () => ({ features: everything }) }
+    assert.equal((await honest.instance.runLayerQuery(mapLayer, { geometry: {} })).features.length, 2000)
+})
+
+test('a linked table is searched through the map layer: select parcels, look up their records, outline the parcels', async () => {
+    const rows = [{ attributes: { OID: 1, PARCEL_ID: '10', OWNER: 'Ann' } }, { attributes: { OID: 2, PARCEL_ID: '10', OWNER: 'Bob' } }, { attributes: { OID: 3, PARCEL_ID: '11', OWNER: 'Cy' } }]
+    const f = outsideFixture({ geometryType: '', fields: [{ name: 'PARCEL_ID', type: 'string' }],
+        answer: query => ({ features: rows.filter(row => query.where.includes(`'${row.attributes.PARCEL_ID}'`)).map(row => ({ attributes: { ...row.attributes } })) }) })
+    const parcelQueries = []
+    f.mapLayers.parcels = { id: 'parcels', objectIdField: 'OBJECTID', load: async () => {}, createQuery: () => ({ where: "TYPE = 'Lot'" }),
+        queryFeatures: async query => { parcelQueries.push(query); return { features: [{ attributes: { PID: 10 }, geometry: 'shape-10' }, { attributes: { PID: 11 }, geometry: 'shape-11' }, { attributes: { PID: null }, geometry: 'road' }] } } }
+    f.instance.props.config = { ownerLayerSource: 'external', ownerLayerUrl: URL0, ownerLayerWhere: "STATUS = 'Current'", ownerLayerMatch: 'link',
+        ownerLayerLinkLayerId: 'parcels', ownerLayerLinkField: 'PID', ownerLayerKeyField: 'PARCEL_ID', selectedLayerId: 'points' }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    assert.deepEqual(f.messages, [])
+    const table = f.instance.state.ownerLayer
+    const line = { type: 'polyline' }
+    const result = await f.instance.runLayerQuery(table, { geometry: line, spatialRelationship: 'intersects', where: '1=1' })
+    // Step 1: the shape goes to the map layer, with the map layer's own filter intact
+    assert.equal(parcelQueries.length, 1)
+    assert.equal(parcelQueries[0].geometry, line)
+    assert.equal(parcelQueries[0].where, "TYPE = 'Lot'")
+    assert.deepEqual([...parcelQueries[0].outFields], ['PID'])
+    assert.deepEqual(parcelQueries[0].outSpatialReference, { wkid: 2232 })
+    // Step 2: the table is asked by value, never by shape, with its own filter kept
+    assert.equal(table.queries.length, 1)
+    assert.equal(table.queries[0].geometry, undefined)
+    assert.equal(table.queries[0].where, "(STATUS = 'Current') AND (PARCEL_ID IN ('10', '11'))")
+    assert.equal(table.queries[0].returnGeometry, false)
+    // Every owner of the selected parcels, each with the parcel shape for the outline
+    assert.equal(result.features.map(r => `${r.attributes.OWNER}:${r.geometry}`).join(), 'Ann:shape-10,Bob:shape-10,Cy:shape-11')
+    assert.equal(result.exceededTransferLimit, false)
+    // The parcel card picks on the map layer, so no outside layer is handed to it
+    assert.equal(f.instance.outsideParcelLayer(), undefined)
+})
+
+test('a linked layer reports a missing map layer or unusable fields instead of failing silently', async () => {
+    const f = outsideFixture({ geometryType: '', fields: [{ name: 'WHEN', type: 'date' }] })
+    f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0, selectedLayerMatch: 'link',
+        selectedLayerLinkLayerId: 'gone', selectedLayerLinkField: 'PID', selectedLayerKeyField: 'WHEN' }
+    f.instance.findSelectedLayer(f.instance.state.mapView)
+    await f.settle()
+    const table = f.instance.state.selectedLayer
+    await assert.rejects(() => f.instance.runLayerQuery(table, { geometry: {} }), /layerLinkMissing/)
+    f.mapLayers.gone = { id: 'gone', createQuery: () => ({}), queryFeatures: async () => ({ features: [{ attributes: { PID: 1 }, geometry: 'g' }] }) }
+    await assert.rejects(() => f.instance.runLayerQuery(table, { geometry: {} }), /layerLinkConfiguration/)
+    for (const id of ['layerHasNoShapes', 'layerFilterIgnored', 'layerLinkMissing', 'layerLinkConfiguration']) {
+        assert.equal(typeof messages[id], 'string', id)
+        assert.doesNotMatch(messages[id], /[\u2013\u2014]/)
+    }
+})
+
+test('a known selection problem replaces the generic failure message once, and only right away', () => {
+    const { instance } = fixture(async () => ({ features: [] }))
+    const real = new instance.constructor({ id: 'm', config: {} })
+    real.setState = update => { Object.assign(real.state, update) }
+    real.selectionProblem = 'Specific reason'; real.selectionProblemAt = Date.now()
+    real.showMessage('error', 'Failed to select features')
+    assert.deepEqual({ ...real.state.userMessage }, { type: 'error', text: 'Specific reason' })
+    real.showMessage('success', '3 features selected')
+    assert.equal(real.state.userMessage.text, '3 features selected')
+    real.selectionProblem = 'Old reason'; real.selectionProblemAt = Date.now() - 60000
+    real.showMessage('success', 'Later message')
+    assert.equal(real.state.userMessage.text, 'Later message')
+    assert.equal(real.selectionProblem, null)
+})
+
+test('settings offer the link for layers outside the map and warn when a layer has no shapes', () => {
+    const setting = read('src/setting/setting.tsx')
+    for (const id of ['layerMatchLabel', 'layerMatchShape', 'layerMatchLink', 'layerNoShapes', 'layerLinkLayer', 'layerLinkField', 'layerKeyField', 'layerLinkIncomplete']) {
+        assert.match(setting, new RegExp(`__t\\("${id}"\\)`), id)
+    }
+    assert.match(setting, /const noShapes = info\?\.status === 'ok' && !info\.geometryType/)
+    assert.doesNotMatch(read('src/runtime/linked-records.ts'), /from ['"](esri|jimu)/)
 })
