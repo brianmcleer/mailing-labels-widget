@@ -85,7 +85,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 - The data source must be a **Feature Layer**, either a layer in the map or one that is not in the map (picked from the app's data or given as a REST URL). Map services and related tables are not supported. If your mailing data lives in a related table, publish that table as a feature layer to your Portal as a workaround.
 - Selection is capped at 2,000 records to keep export times reasonable.
 - jsPDF is declared in the widget's `package.json` and is installed by Experience Builder's client-level `pnpm ci`. Do not run `npm install` inside the widget folder.
-- A geocoding service URL is only required if you want to use address search. Any ArcGIS GeocodeServer works, including a portal locator or the Esri World Geocoder.
+- A geocoding service URL is only required if you want to use address search. Any ArcGIS GeocodeServer works, including a portal locator or the Esri World Geocoder. A secured locator on your portal or a server federated with it gets the signed-in user's token, sent in the request body.
 
 ## Configuration
 
@@ -159,7 +159,7 @@ Version 1.1.5 connects helper headings, label-format descriptions, selection not
 
 ## Parcel search validation
 
-Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, renamed address parts, services that ignore the selection shape, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
+Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, renamed address parts, services that ignore the selection shape, map popups that go back to the app's own setting, cancelled queries, the geometry operators under both SDK naming schemes, highlights that leave hidden layers hidden, the address service token, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
 
 ### Compact runtime layout
 

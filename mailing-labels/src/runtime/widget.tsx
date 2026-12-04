@@ -6,6 +6,10 @@ import type { LayerLink } from './layer-source'
 import { LINK_MAX_RECORDS, uniqueLinkValues, linkWhereClauses, andWhere, attachShapes, linkKey, shapeFilterIgnored } from './linked-records'
 import { recipientName, recipientSortKey } from './name-field'
 import { csvHeaders, customLabel } from './field-labels'
+import { PopupHold, closeOpenPopup } from './popup-hold'
+import type { PopupTarget } from './popup-hold'
+import { loadGeometryOperators, bufferGeometry, geometriesIntersect, geometriesEqual, geometryContains, planarDistance } from './geometry-ops'
+import { WorkCanceller, isAbortError } from './abort-work'
 import type { LabelKey } from './field-labels'
 import ParcelSearch from './components/ParcelSearch'
 import ReviewList, { ReviewRow } from './components/ReviewList'
@@ -33,8 +37,6 @@ import GraphicsLayer from 'esri/layers/GraphicsLayer'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import FeatureLayer from 'esri/layers/FeatureLayer'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
-import geometryEngine from 'esri/geometry/geometryEngine'
-// @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import Polygon from 'esri/geometry/Polygon'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import Point from 'esri/geometry/Point'
@@ -42,8 +44,6 @@ import Point from 'esri/geometry/Point'
 import SpatialReference from 'esri/geometry/SpatialReference'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import SketchViewModel from "esri/widgets/Sketch/SketchViewModel";
-// @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS declaration; webpack resolves it.
-import type LayerView from 'esri/views/layers/LayerView'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS declaration; webpack resolves it.
 import type { GraphicHit } from 'esri/views/types'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS declaration; webpack resolves it.
@@ -65,6 +65,9 @@ import MultipointIcon from './assets/multipoint.svg';
 
 // jsPDF is declared in package.json; EB 1.21 installs widget dependencies during the client-level 'pnpm ci'.
 import jsPDF from 'jspdf';
+
+// Webpack provides require; used to read SessionManager lazily (see geocodeToken)
+declare const require: any
 import { __setIntl, __t, __tc } from './i18n-t'
 
 // PDF Generation
@@ -320,7 +323,6 @@ interface State {
     showConfirmDialog: { show: boolean, message: string, onConfirm: () => void }
     bufferDistance: number
     bufferUnit: string
-    highlightHandles: RemovableHandle[]
     selectedFeatures: any[]
     // User-selectable options moved from config to state
     labelFormat: LabelFormat
@@ -379,10 +381,24 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
     private parcelSearchRevision = 0;
 
+    /** Layer queries, goTo and address lookups in progress. cancelWork() stops them all (abort-work.ts). */
+    private work = new WorkCanceller();
+
+    /** Stop everything in progress: results that would be ignored are not waited for either. */
+    private cancelWork = (): void => {
+        this.parcelSearchRevision++;
+        this.work.cancel();
+    };
+
+    /** Request options for a query or goTo that should stop when the widget's work is cancelled. */
+    private workOptions = (): { signal: AbortSignal } => ({ signal: this.work.signal });
+
     /** Address layers that are not in the map, by service URL and filter. Created once and reused. */
     private externalLayers: { [id: string]: any } = {};
     /** When the last drawn shape finished, to ignore the map click that finished it. */
     private lastSketchFinishedAt = 0;
+    /** Map popups are turned off by name (widget, add, delete, parcel) and restored after the last one. */
+    private popupHold = new PopupHold();
     /** Layers whose records are found through a map layer (a shared value) instead of by shape. */
     private layerLinks = new Map<any, LayerLink>();
     /** A specific reason the last selection failed; shown in place of the generic message. */
@@ -488,7 +504,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             showConfirmDialog: { show: false, message: '', onConfirm: () => { } },
             bufferDistance: 0,
             bufferUnit: 'feet',
-            highlightHandles: [],
             selectedFeatures: [],
             labelFormat: 'avery5160',
             fontSize: 10,
@@ -588,12 +603,18 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             this.handleWidgetReopen();
         }
 
+        // The "suppress map popups" setting changed while the widget is open
+        if ((prevProps.config as any)?.suppressMapPopups !== (this.props.config as any)?.suppressMapPopups && this.state.mapView && this.state.widgetOpen) {
+            if (this.shouldSuppressPopups()) this.holdPopups('widget');
+            else this.releasePopups('widget');
+        }
+
         // Check if layer configuration changed
         if ((layerIdentity(prevProps.config, 'physical') !== layerIdentity(this.props.config, 'physical') ||
             layerIdentity(prevProps.config, 'owner') !== layerIdentity(this.props.config, 'owner')) && this.state.mapView) {
             this.findSelectedLayer(this.state.mapView)
-            // A layer outside the map is highlighted with graphics, so it needs the graphics layer.
-            if (!this.state.graphicsLayer && this.usesOutsideLayer()) this.setupGraphicsLayer(this.state.mapView)
+            // Selections are highlighted with graphics, so make sure the graphics layer is there.
+            if (!this.state.graphicsLayer) this.setupGraphicsLayer(this.state.mapView)
         }
 
         // Check if address type configuration changed
@@ -647,7 +668,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     componentWillUnmount() {
-        this.parcelSearchRevision++;
+        this.cancelWork();
         this.layerResolveToken++;
         document.removeEventListener('keydown', this.handleKeyDown)
         window.removeEventListener('drawWidget:mailingLabels', this.handleExternalGeometry as EventListener);
@@ -693,7 +714,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     handleWidgetClose = () => {
-        this.parcelSearchRevision++;
+        this.cancelWork();
         const jmv = this.state.mapView;
 
         if (jmv?.view) {
@@ -731,102 +752,19 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 this.setState({ isAddMode: false });
             }
 
-            view.popupEnabled = true;
+            // Popups go back to what the app had; they are never forced on.
+            this.popupHold.releaseAll();
 
-            if (view.popup) {
-                if ("autoCloseEnabled" in view.popup) {
-                    view.popup.autoCloseEnabled = true;
-                }
-                // Re-enable auto-open for popups
-                view.popup.autoOpenEnabled = true;
-            }
-
+            // The widget's highlight is its own graphics; the map's highlight settings were never changed.
             this.clearAllHighlights();
-
-            this.setMapHighlightsHidden(view, false);
-
-            view.map.layers.forEach(layer => {
-                view.whenLayerView(layer).then((layerView: LayerView) => {
-                    if (layer.type === "feature") {
-                        const featureLayerView = layerView as any;
-                        if ("highlightOptions" in featureLayerView) {
-                            featureLayerView.highlightOptions = {
-                                color: [0, 255, 255, 1],
-                                fillOpacity: 0.0,
-                                haloOpacity: 0.8
-                            };
-                        }
-                    }
-                });
-            });
-
-            view.graphics.removeAll();
+            // view.graphics is shared with other widgets (Search pin, highlights) and this
+            // widget never draws there, so it is left alone (WIDGETHANDOFF 12.14).
         }
 
         this.resetWidgetState();
         this.setState({
             widgetOpen: false
         });
-    };
-
-    /** Saved copy of the map's default highlight so it can be put back exactly. Maps SDK 4.x stores
-     *  it on MapView.highlightOptions; 5.x stores it as the "default" entry of view.highlights. */
-    private originalHighlight: any = null;
-
-    /**
-     * Hide the map's selection highlight while the widget works, or restore it.
-     * Maps SDK 5.x (Experience Builder 1.21) removed MapView.highlightOptions in favour of the
-     * view.highlights collection, whose "default" entry styles every highlight() call that does
-     * not name its own group. Both APIs are handled; the original values are saved on first hide
-     * and restored verbatim rather than reset to a hard-coded cyan. Copied from Draw Advanced
-     * (WIDGETHANDOFF Section 12, item 13).
-     */
-    private setMapHighlightsHidden = (view: any, hidden: boolean): void => {
-        if (!view) return;
-        const hiddenOpts = { color: [0, 0, 0, 0], haloColor: [0, 0, 0, 0], fillOpacity: 0, haloOpacity: 0 };
-        const fallbackOpts = { color: [0, 255, 255, 1], fillOpacity: 0.0, haloOpacity: 0.8 };
-        const pick = (src: any) => ({
-            color: src?.color?.clone ? src.color.clone() : src?.color,
-            haloColor: src?.haloColor?.clone ? src.haloColor.clone() : src?.haloColor,
-            fillOpacity: src?.fillOpacity,
-            haloOpacity: src?.haloOpacity
-        });
-        const apply = (target: any, opts: any) => {
-            if (!target) return;
-            if (opts.color !== undefined) target.color = opts.color;
-            if (opts.haloColor !== undefined) target.haloColor = opts.haloColor;
-            if (opts.fillOpacity !== undefined) target.fillOpacity = opts.fillOpacity;
-            if (opts.haloOpacity !== undefined) target.haloOpacity = opts.haloOpacity;
-        };
-        try {
-            const highlights: any = view.highlights;
-            if (highlights && typeof highlights.find === 'function') {
-                // Maps SDK 5.x
-                const def = highlights.find((h: any) => h?.name === 'default') ?? highlights.getItemAt?.(0);
-                if (!def) return;
-                if (hidden) {
-                    if (!this.originalHighlight) this.originalHighlight = pick(def);
-                    apply(def, hiddenOpts);
-                } else if (this.originalHighlight) {
-                    apply(def, this.originalHighlight);
-                    this.originalHighlight = null;
-                }
-                return;
-            }
-            if ('highlightOptions' in view) {
-                // Maps SDK 4.x
-                if (hidden) {
-                    if (!this.originalHighlight) this.originalHighlight = pick(view.highlightOptions) ?? fallbackOpts;
-                    view.highlightOptions = { color: hiddenOpts.color, fillOpacity: 0, haloOpacity: 0 };
-                } else {
-                    const o = this.originalHighlight ?? fallbackOpts;
-                    view.highlightOptions = { color: o.color ?? fallbackOpts.color, fillOpacity: o.fillOpacity ?? fallbackOpts.fillOpacity, haloOpacity: o.haloOpacity ?? fallbackOpts.haloOpacity };
-                    this.originalHighlight = null;
-                }
-            }
-        } catch (e) {
-            console.warn('mailing-labels: could not update map highlight style', e);
-        }
     };
 
     /**
@@ -837,56 +775,27 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         return (this.props.config as any)?.suppressMapPopups !== false;
     };
 
+    /** The popup switch for the connected map: the arcgis-map component when there is one, else the view. */
+    private popupTarget = (jimuMapView: any = this.state.mapView): PopupTarget | null =>
+        jimuMapView ? { mapComponent: jimuMapView.mapComponent, view: jimuMapView.view } : null;
+
+    /** Popups off for `reason` (see popup-hold.ts). */
+    private holdPopups = (reason: string, jimuMapView: any = this.state.mapView): void => {
+        this.popupHold.hold(this.popupTarget(jimuMapView), reason);
+    };
+
+    /** Popups back for `reason`; the app's own setting returns after the last hold. */
+    private releasePopups = (reason: string): void => {
+        this.popupHold.release(reason);
+    };
+
     handleWidgetReopen = () => {
         const { mapView } = this.state;
 
-        if (mapView?.view) {
-            const view = mapView.view;
-
-            if (this.shouldSuppressPopups()) {
-                view.popupEnabled = false;
-
-                if (view.popup && "autoCloseEnabled" in view.popup) {
-                    view.popup.autoCloseEnabled = false;
-                }
-
-                // Maps SDK 5.x: view.popup is undefined until a popup has opened, so prefer closePopup().
-                try {
-                    if (typeof (view as any).closePopup === 'function') (view as any).closePopup();
-                    else if (view.popup && 'visible' in view.popup) view.popup.visible = false;
-                } catch (err) {
-                    // popup not available on this view
-                }
-
-                try {
-                    if (view.popup?.viewModel?.clear) {
-                        view.popup.viewModel.clear();
-                    } else if (view.popup?.viewModel?.features?.length) {
-                        view.popup.viewModel.features.splice(0);
-                    }
-                } catch (err) {
-                    // Handle silently
-                }
-            }
-
-            this.setMapHighlightsHidden(view, true);
-
-            view.map.layers.forEach(layer => {
-                view.whenLayerView(layer).then((layerView: LayerView) => {
-                    if (layer.type === "feature") {
-                        const featureLayerView = layerView as any;
-                        if ("highlightOptions" in featureLayerView) {
-                            featureLayerView.highlightOptions = {
-                                color: [0, 0, 0, 0],
-                                fillOpacity: 0,
-                                haloOpacity: 0
-                            };
-                        }
-                    }
-                });
-            });
-
-            view.graphics.removeAll();
+        if (mapView?.view && this.shouldSuppressPopups()) {
+            // Holding closes an open popup too; closing here also covers a hold kept from before
+            this.holdPopups('widget', mapView);
+            closeOpenPopup(this.popupTarget(mapView));
         }
 
         this.setState({
@@ -895,7 +804,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     };
 
     resetWidgetState = () => {
-        this.parcelSearchRevision++;
+        this.cancelWork();
         if (this.state.isDrawing) {
             this.cancelDrawing();
         }
@@ -929,16 +838,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     clearAllHighlights = () => {
-        this.state.highlightHandles.forEach((handle, index) => {
-            if (handle && typeof handle.remove === 'function') {
-                try {
-                    handle.remove();
-                } catch (error) {
-                    // Handle silently
-                }
-            }
-        });
-
         if (this.state.graphicsLayer) {
             const graphicsToRemove = this.state.graphicsLayer.graphics.filter(graphic =>
                 graphic.attributes && graphic.attributes.isHighlight
@@ -950,7 +849,6 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
 
         this.setState({
-            highlightHandles: [],
             selectedFeatures: []
         });
     }
@@ -978,63 +876,26 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         this.showMessage('success', __t("lengthFeaturesHighlightedWithEnhancedVisualization", { length: features.length }));
     }
 
+    /**
+     * Show the selected records on the map. The highlight is drawn as graphics in the widget's own
+     * graphics layer, never through the map's highlight settings: it works the same for layers in
+     * the map, layers that are hidden or out of scale, and layers that are not in the map, and
+     * Delete mode finds a clicked record through these graphics. The map's highlight groups, the
+     * layers' visibility and other widgets' highlights are left alone (Maps SDK 5.x).
+     */
     highlightSelectedFeatures = async (features: any[], layer = this.state.selectedLayer, isCurrent = () => true) => {
         if (!isCurrent()) return;
         if (!this.state.mapView?.view || !layer || !features.length) {
             return;
         }
 
-        // A layer that is not in the map has no layer view, so draw the highlight as graphics.
-        // Query results name the layer they came from; that also covers a mix where one
-        // address type is in the map and the other is not.
+        // Query results name the layer they came from, which gives the right object ID field
+        // when one address type is in the map and the other is not.
         const sourceLayer = features[0]?.layer;
-        const outsideLayer = this.isOutsideMap(sourceLayer) ? sourceLayer : (this.isOutsideMap(layer) ? layer : null);
-        if (outsideLayer) {
-            this.clearAllHighlights();
-            this.setState({ highlightHandles: [], selectedFeatures: features });
-            this.addFallbackHighlightGraphics(features, outsideLayer);
-            return;
-        }
-
-        try {
-            this.clearAllHighlights();
-
-            const originalVisibility = layer.visible;
-            if (!layer.visible) {
-                layer.visible = true;
-            }
-
-            const layerView = await this.state.mapView.view.whenLayerView(layer);
-
-            if (!isCurrent()) { layer.visible = originalVisibility; return; }
-
-            if (!layerView) {
-                layer.visible = originalVisibility;
-                return;
-            }
-
-            const highlightHandle = layerView.highlight(features);
-
-            if (!originalVisibility) {
-                layer.visible = originalVisibility;
-            }
-
-            if (highlightHandle) {
-                this.setState({
-                    highlightHandles: [highlightHandle],
-                    selectedFeatures: features
-                });
-
-                this.addFallbackHighlightGraphics(features, layer);
-            } else {
-                layer.visible = originalVisibility;
-                this.addFallbackHighlightGraphics(features, layer);
-            }
-        } catch (error) {
-            if (!isCurrent()) return;
-            this.showMessage('warning', __t("featuresSelectedButHighlightingFailedUsing"));
-            this.addFallbackHighlightGraphics(features, layer);
-        }
+        const recordLayer = this.isOutsideMap(sourceLayer) ? sourceLayer : layer;
+        this.clearAllHighlights();
+        this.setState({ selectedFeatures: features });
+        this.addFallbackHighlightGraphics(features, recordLayer);
     }
 
     getFallbackHighlightSymbol = (geometryType: string): any => {
@@ -1167,55 +1028,16 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     onActiveViewChange = (jimuMapView: JimuMapView) => {
-        this.parcelSearchRevision++;
+        this.cancelWork();
         if (jimuMapView) {
-            const view = jimuMapView.view;
-
+            // A new map: the old one gets its popups back, then the new one is held
+            this.popupHold.releaseAll();
             if (this.shouldSuppressPopups()) {
-                view.popupEnabled = false;
-
-                if (view.popup && "autoCloseEnabled" in view.popup) {
-                    view.popup.autoCloseEnabled = false;
-                }
+                this.holdPopups('widget', jimuMapView);
             }
 
-            this.setMapHighlightsHidden(view, true);
-
-            view.map.layers.forEach(layer => {
-                view.whenLayerView(layer).then((layerView: LayerView) => {
-                    try {
-                        const layerType = layer.type;
-
-                        if (layerType === "feature") {
-                            const featureLayerView = layerView as any;
-                            if (typeof featureLayerView.highlight === "function") {
-                                const highlightHandle = featureLayerView.highlight([]);
-                                highlightHandle.remove();
-
-                                if (featureLayerView.hasOwnProperty("_highlightIds")) {
-                                    featureLayerView._highlightIds = {};
-                                }
-                            }
-                        }
-
-                        if ("featureEffect" in layerView) {
-                            (layerView as any).featureEffect = null;
-                        }
-
-                        if ("filter" in layerView) {
-                            (layerView as any).filter = null;
-                        }
-
-                        if (typeof (layerView as any).refresh === "function") {
-                            (layerView as any).refresh();
-                        }
-                    } catch (err) {
-                        // Handle silently
-                    }
-                }).catch(err => {
-                    // Handle silently
-                });
-            });
+            // The map's own highlights, feature effects and layer view filters belong to the app
+            // and to other widgets, so they are left as they are.
 
             this.setState({
                 mapView: jimuMapView,
@@ -1225,6 +1047,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             this.initializeMapFeatures(jimuMapView)
         } else {
+            this.popupHold.releaseAll();
             this.setState({
                 mapView: null,
                 mapConnectionStatus: null,
@@ -1380,11 +1203,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             this.deleteClickHandler = null;
             this.addClickHandler = null;
             this.setState({ isDrawing: false, currentTool: '', isDeleteMode: false, isAddMode: false });
+            this.releasePopups('delete');
+            this.releasePopups('add');
         }
         this.setState({ isPickingParcels: active });
-        if (!active && this.state.mapView?.view) {
-            this.state.mapView.view.popupEnabled = this.state.widgetOpen ? !this.shouldSuppressPopups() : true;
-        }
+        if (active) this.holdPopups('parcel');
+        else this.releasePopups('parcel');
     };
 
     applyParcelGeometry = async (geometry: any, isCurrent: () => boolean) => {
@@ -1452,9 +1276,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (bufferDistance > 0) {
             try {
                 const isGeographic = view.spatialReference?.isWGS84 || view.spatialReference?.isWebMercator;
-                let bufferResult = isGeographic
-                    ? geometryEngine.geodesicBuffer(geometry, bufferDistance, bufferUnit as any)
-                    : geometryEngine.buffer(geometry, bufferDistance, bufferUnit as any);
+                if (isGeographic) await loadGeometryOperators();
+                let bufferResult = bufferGeometry(geometry, bufferDistance, bufferUnit, isGeographic);
 
                 if (Array.isArray(bufferResult)) {
                     bufferResult = bufferResult[0];
@@ -1563,7 +1386,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             if (event.detail?.parcel && result.exceededTransferLimit) this.showMessage('warning', __t('parcelSearchSelectionLimited'));
             else this.showMessage('success', __t(event.detail?.parcel ? 'parcelSearchSelected' : 'valueFeaturesSelectedFromDrawingGeometry', { value: result.features?.length || 0 }));
         } catch (err) {
-            if (!isCurrent()) return;
+            if (!isCurrent() || isAbortError(err)) return;
             console.error('[Mailing Labels] Query failed for external geometry:', err);
             this.showMessage('error', __t(event.detail?.parcel ? 'parcelSearchSelectionFailed' : 'failedToSelectFeaturesFromDrawing'));
         }
@@ -1576,11 +1399,12 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             const view = jimuMapView.view;
 
             if (this.shouldSuppressPopups()) {
-                view.popupEnabled = false;
+                this.holdPopups('widget', jimuMapView);
             }
-            this.setMapHighlightsHidden(view, true);
+            // Ready the geodesic buffer now, so drawing previews can buffer at once (geometry-ops.ts)
+            try { await loadGeometryOperators(); } catch (error) { console.warn('[Mailing Labels] Geodesic buffer could not load', error); }
 
-            this.sketchLayer = new GraphicsLayer({ title: 'Sketch Layer', listMode: 'hide' });
+            this.sketchLayer = new GraphicsLayer({ title: __t('sketchLayerTitle'), listMode: 'hide' });
             view.map.add(this.sketchLayer);
 
             this.sketchVM = new SketchViewModel({
@@ -1607,9 +1431,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 if (bufferDistance > 0) {
                     try {
                         const isGeographic = view.spatialReference?.isWGS84 || view.spatialReference?.isWebMercator;
-                        let bufferResult = isGeographic
-                            ? geometryEngine.geodesicBuffer(geometry, bufferDistance, bufferUnit as any)
-                            : geometryEngine.buffer(geometry, bufferDistance, bufferUnit as any);
+                        if (isGeographic) await loadGeometryOperators();
+                        let bufferResult = bufferGeometry(geometry, bufferDistance, bufferUnit, isGeographic);
 
                         if (Array.isArray(bufferResult)) {
                             bufferResult = bufferResult[0];
@@ -1730,6 +1553,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     this.showMessage('success', __t("valueFeaturesSelectedAndHighlighted", { value: result.features?.length || 0 }));
                 } catch (err) {
                     this.lastSketchFinishedAt = Date.now();
+                    if (isAbortError(err)) return; // cancelled: the selection was cleared or the widget closed
                     this.showMessage('error', __t("failedToSelectFeatures"));
                 }
             });
@@ -1824,13 +1648,13 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
      *   A service that ignores it returns every record it has, which would print labels for everyone.
      */
     private runLayerQuery = async (layer: any, query: any): Promise<any> => {
-        if (!query?.geometry) return layer.queryFeatures(query);
+        if (!query?.geometry) return layer.queryFeatures(query, this.workOptions());
         const link = this.layerLinks.get(layer);
         if (link) return this.queryLinkedRecords(layer, link, query);
-        if (!this.isOutsideMap(layer)) return layer.queryFeatures(query);
+        if (!this.isOutsideMap(layer)) return layer.queryFeatures(query, this.workOptions());
         if (this.hasNoShapes(layer)) this.failSelection('layerHasNoShapes');
 
-        const result = await layer.queryFeatures(query);
+        const result = await layer.queryFeatures(query, this.workOptions());
         const features: any[] = result?.features || [];
         if (features.length >= 10) {
             let checked = 0;
@@ -1839,7 +1663,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 for (const feature of features) {
                     if (!feature.geometry) continue;
                     checked++;
-                    if (geometryEngine.intersects(query.geometry, feature.geometry)) inside++;
+                    if (geometriesIntersect(query.geometry, feature.geometry)) inside++;
                 }
             } catch (error) {
                 checked = 0; // shapes that cannot be compared here prove nothing
@@ -1870,7 +1694,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         shapeQuery.outFields = [link.linkField];
         if (view?.spatialReference) shapeQuery.outSpatialReference = view.spatialReference;
         if (query.num) shapeQuery.num = query.num;
-        const shapes = await mapLayer.queryFeatures(shapeQuery);
+        const shapes = await mapLayer.queryFeatures(shapeQuery, this.workOptions());
 
         const shapeByKey: { [key: string]: any } = {};
         for (const feature of shapes?.features || []) {
@@ -1895,7 +1719,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             recordQuery.where = andWhere(recordQuery.where, clause);
             recordQuery.outFields = ['*'];
             recordQuery.returnGeometry = !this.hasNoShapes(layer);
-            const page = await layer.queryFeatures(recordQuery);
+            const page = await layer.queryFeatures(recordQuery, this.workOptions());
             records.push(...(page?.features || []));
             if (page?.exceededTransferLimit) limited = true;
             if (records.length >= LINK_MAX_RECORDS) { limited = true; break; }
@@ -1953,23 +1777,17 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     setupGraphicsLayer = (jimuMapView: JimuMapView) => {
-        const { enableGeometrySelection } = this.props.config || {}
-
-        // Layers outside the map are highlighted with graphics even when drawing is off.
-        if (!enableGeometrySelection && !this.usesOutsideLayer()) {
-            return
-        }
-
+        // Every selection is highlighted with graphics, so the layer is needed even when drawing is off.
         try {
             const graphicsLayer = new GraphicsLayer({
-                title: 'Mailing Label Selection Graphics',
+                title: __t('selectionLayerTitle'),
                 listMode: 'hide'
             })
             jimuMapView.view.map.add(graphicsLayer)
 
             this.setState({ graphicsLayer })
 
-            const { selectionMethod } = this.props.config || {}
+            const { selectionMethod, enableGeometrySelection } = this.props.config || {}
             if (enableGeometrySelection && (selectionMethod === 'click' || selectionMethod === 'both')) {
                 jimuMapView.view.on('click', (event: ViewClickEvent) => {
                     if (this.state.isPickingParcels) return;
@@ -2416,7 +2234,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                 query.outFields = ['*'];
                                 query.returnGeometry = true;
 
-                                const result = await this.state.selectedLayer.queryFeatures(query);
+                                const result = await this.state.selectedLayer.queryFeatures(query, this.workOptions());
                                 if (result.features && result.features.length > 0) {
                                     await this.highlightSelectedFeatures(result.features);
                                     this.addClickedRecord(result.features[0], graphicHit.graphic.geometry);
@@ -2470,6 +2288,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             await this.highlightSelectedFeatures(found)
             this.addClickedRecords(found, shape)
         } catch (error) {
+            if (isAbortError(error)) return
             // A known problem (no shapes, missing map layer) still has to reach the user
             if (this.selectionProblem) this.showMessage('error', this.selectionProblem)
         }
@@ -2556,6 +2375,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 selectedFeatureCount: totalCount
             });
         } catch (err) {
+            if (isAbortError(err)) return;
             console.error('Error in addSelectedGeometry:', err);
         }
     }
@@ -2621,15 +2441,16 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     query.returnGeometry = false
                     query.num = 2000
 
-                    const result = await this.state.selectedLayer.queryFeatureCount(query)
+                    const result = await this.state.selectedLayer.queryFeatureCount(query, this.workOptions())
                     geometryCount = result || 0
                 } catch (queryError) {
+                    if (isAbortError(queryError)) throw queryError
                     try {
                         const simpleQuery = this.createLayerQuery(this.state.selectedLayer)
                         simpleQuery.returnGeometry = false
                         simpleQuery.num = 100
 
-                        const allFeatures = await this.state.selectedLayer.queryFeatures(simpleQuery)
+                        const allFeatures = await this.state.selectedLayer.queryFeatures(simpleQuery, this.workOptions())
 
                         let intersectCount = 0
                         if (allFeatures.features && allFeatures.features.length > 0) {
@@ -2647,6 +2468,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             this.setState({ selectedFeatureCount: totalCount })
         } catch (error) {
+            if (isAbortError(error)) return
             this.setState({ selectedFeatureCount: 1 })
         }
     }
@@ -2672,7 +2494,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     }
 
     clearSelection = () => {
-        this.parcelSearchRevision++;
+        this.cancelWork();
         if (this.state.isDrawing) {
             this.cancelDrawing()
         }
@@ -2682,11 +2504,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             if (this.state.mapView?.view) {
                 this.state.mapView.view.container.style.cursor = 'default';
 
-                // Re-enable popups
-                if (this.state.mapView.view.popup) {
-                    this.state.mapView.view.popup.autoOpenEnabled = true;
-                }
             }
+            this.releasePopups('delete');
 
             // Remove delete click handler
             if (this.deleteClickHandler) {
@@ -2700,11 +2519,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             if (this.state.mapView?.view) {
                 this.state.mapView.view.container.style.cursor = 'default';
 
-                // Re-enable popups
-                if (this.state.mapView.view.popup) {
-                    this.state.mapView.view.popup.autoOpenEnabled = true;
-                }
             }
+            this.releasePopups('add');
 
             // Remove add click handler
             if (this.addClickHandler) {
@@ -2752,6 +2568,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         // Turn off add mode if delete mode is being turned on
         if (newDeleteMode && this.state.isAddMode) {
             this.setState({ isAddMode: false });
+            this.releasePopups('add');
             if (this.addClickHandler) {
                 this.addClickHandler.remove();
                 this.addClickHandler = null;
@@ -2776,13 +2593,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // Update cursor
             view.container.style.cursor = 'pointer';
 
-            // Disable popups
-            if (view.popup) {
-                view.popup.autoOpenEnabled = false;
-                if (view.popup.visible) {
-                    view.popup.close();
-                }
-            }
+            // Popups off while picking areas to delete
+            this.holdPopups('delete');
 
             // Remove any existing delete click handler
             if (this.deleteClickHandler) {
@@ -2806,10 +2618,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // Reset cursor
             view.container.style.cursor = 'default';
 
-            // Re-enable popups
-            if (view.popup) {
-                view.popup.autoOpenEnabled = true;
-            }
+            this.releasePopups('delete');
 
             // Remove the delete click handler
             if (this.deleteClickHandler) {
@@ -2836,6 +2645,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         // Turn off delete mode if add mode is being turned on
         if (newAddMode && this.state.isDeleteMode) {
             this.setState({ isDeleteMode: false });
+            this.releasePopups('delete');
             if (this.deleteClickHandler) {
                 this.deleteClickHandler.remove();
                 this.deleteClickHandler = null;
@@ -2860,13 +2670,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // Update cursor
             view.container.style.cursor = 'crosshair';
 
-            // Disable popups
-            if (view.popup) {
-                view.popup.autoOpenEnabled = false;
-                if (view.popup.visible) {
-                    view.popup.close();
-                }
-            }
+            // Popups off while picking features to add
+            this.holdPopups('add');
 
             // Remove any existing add click handler
             if (this.addClickHandler) {
@@ -2890,10 +2695,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // Reset cursor
             view.container.style.cursor = 'default';
 
-            // Re-enable popups
-            if (view.popup) {
-                view.popup.autoOpenEnabled = true;
-            }
+            this.releasePopups('add');
 
             // Remove the add click handler
             if (this.addClickHandler) {
@@ -2942,7 +2744,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             let queryGeometry;
 
             try {
-                queryGeometry = geometryEngine.buffer(mapPoint, clickTolerance, 'meters');
+                queryGeometry = bufferGeometry(mapPoint, clickTolerance, 'meters', false) || mapPoint;
             } catch (err) {
                 queryGeometry = mapPoint;
             }
@@ -3013,6 +2815,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             this.showMessage('success', __t("featureAddedTotalTotalCountFeatures", { totalCount: totalCount }));
         } catch (error) {
+            if (isAbortError(error)) return;
             console.error('Error in handleAddFeatureClick:', error);
             this.showMessage('error', __t("errorAddingFeaturePleaseTryAgain"));
         }
@@ -3179,8 +2982,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (geom1 === geom2) return true;
 
         try {
-            // First try using geometryEngine.equals
-            return geometryEngine.equals(geom1, geom2);
+            // First try the equals operator
+            return geometriesEqual(geom1, geom2);
         } catch (e) {
             // If that fails, try JSON comparison
             try {
@@ -3238,7 +3041,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             if (geomType === 'point') {
                 // For point geometries, check if click is within a reasonable distance
-                const distance = geometryEngine.distance(point, graphic.geometry as Point, 'meters');
+                const distance = planarDistance(point, graphic.geometry, 'meters');
                 // Use a more generous tolerance - about 20-30 pixels worth at typical scales
                 const pixelTolerance = 25;
                 const tolerance = this.state.mapView?.view?.resolution
@@ -3248,7 +3051,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }
             else if (geomType === 'polyline') {
                 // For polylines, check if click is near the line
-                const distance = geometryEngine.distance(point, graphic.geometry, 'meters');
+                const distance = planarDistance(point, graphic.geometry, 'meters');
                 const pixelTolerance = 25;
                 const tolerance = this.state.mapView?.view?.resolution
                     ? this.state.mapView.view.resolution * pixelTolerance
@@ -3257,11 +3060,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }
             else if (geomType === 'polygon') {
                 // For polygons, check if point is contained within or very close to the polygon
-                const contained = geometryEngine.contains(graphic.geometry as Polygon, point);
+                const contained = geometryContains(graphic.geometry, point);
                 if (contained) return true;
 
                 // Also check if near the boundary
-                const distance = geometryEngine.distance(point, graphic.geometry, 'meters');
+                const distance = planarDistance(point, graphic.geometry, 'meters');
                 const pixelTolerance = 25;
                 const tolerance = this.state.mapView?.view?.resolution
                     ? this.state.mapView.view.resolution * pixelTolerance
@@ -3350,10 +3153,38 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
      * which the server rejects with HTTP 400 Bad Request. XMLHttpRequest is not
      * touched by that shim, which is also why the stock JSAPI Search widget works.
      *
+     * A secured address service gets the signed-in user's token (geocodeToken). The token goes
+     * in a POST form body, never in the address, where it would end up in browser history and
+     * server logs. Public services are asked with a plain GET as before.
+     *
      * Resolves with the parsed JSON body. Rejects with an Error named
      * 'AbortError' when the optional signal aborts, so callers can ignore it.
      */
-    private geocodeGet = (url: string, params: Record<string, string>, signal?: AbortSignal): Promise<any> => {
+    private geocodeGet = async (url: string, params: Record<string, string>, signal?: AbortSignal): Promise<any> => {
+        const token = await this.geocodeToken(url);
+        return this.geocodeXhr(url, token ? { ...params, token } : params, !!token, signal);
+    }
+
+    /**
+     * The signed-in user's token for the address service, or '' for a public service.
+     * Experience Builder's session covers its portal and the servers federated with it.
+     * SessionManager is read lazily, as in the settings panel: a named import of something a
+     * build does not export would fail the whole widget (WIDGETHANDOFF Section 2).
+     */
+    private geocodeToken = async (url: string): Promise<string> => {
+        try {
+            const core: any = require('jimu-core');
+            const session: any = core?.SessionManager?.getInstance?.()?.getSessionByUrl?.(url);
+            if (!session) return '';
+            const token = typeof session.getToken === 'function' ? await session.getToken(url) : session.token;
+            return typeof token === 'string' ? token : '';
+        } catch (error) {
+            // No session for this service: ask it without a token
+            return '';
+        }
+    }
+
+    private geocodeXhr = (url: string, params: Record<string, string>, post: boolean, signal?: AbortSignal): Promise<any> => {
         return new Promise((resolve, reject) => {
             const qs = Object.keys(params)
                 .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
@@ -3371,7 +3202,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             }
 
             const xhr = new XMLHttpRequest();
-            xhr.open('GET', `${url}?${qs}`, true);
+            xhr.open(post ? 'POST' : 'GET', post ? url : `${url}?${qs}`, true);
+            if (post) xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
             xhr.responseType = 'json';
 
             const onAbort = () => xhr.abort();
@@ -3393,13 +3225,13 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     }
                     resolve(data);
                 } else {
-                    reject(new Error(`HTTP ${xhr.status}`));
+                    reject(new Error(__t("geocoderHttpStatus", { status: xhr.status })));
                 }
             };
-            xhr.onerror = () => { cleanup(); reject(new Error('Network error contacting the geocoder.')); };
+            xhr.onerror = () => { cleanup(); reject(new Error(__t("geocoderNetworkError"))); };
             xhr.onabort = () => { cleanup(); reject(makeAbortError()); };
 
-            xhr.send();
+            xhr.send(post ? qs : null);
         });
     }
 
@@ -3439,7 +3271,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             // intercepted by that shim, which is why the stock JSAPI Search widget works.
             const data = await this.geocodeGet(`${baseUrl}/suggest`, params, controller.signal);
             if (data?.error) {
-                throw new Error(data.error.message || `Geocoder error ${data.error.code || ''}`);
+                throw new Error(data.error.message || __t("geocoderErrorCode", { code: data.error.code || '' }));
             }
 
             // Bail if a newer request has superseded us
@@ -3469,6 +3301,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const baseUrl = this.getGeocodeBaseUrl();
         const view = this.state.mapView?.view;
         if (!baseUrl || !view) return;
+        // Stops when the selection is cleared, the widget closes or the map changes
+        const signal = this.work.signal;
 
         this.setState({
             addressSearchText: suggestion.text,
@@ -3493,9 +3327,9 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         try {
             // geocodeGet (XMLHttpRequest), NOT the global fetch(): see the note in
             // fetchAddressSuggestions: the host app's fetch shim corrupts absolute URLs.
-            const data = await this.geocodeGet(`${baseUrl}/findAddressCandidates`, params);
+            const data = await this.geocodeGet(`${baseUrl}/findAddressCandidates`, params, signal);
             if (data?.error) {
-                throw new Error(data.error.message || `Geocoder error ${data.error.code || ''}`);
+                throw new Error(data.error.message || __t("geocoderErrorCode", { code: data.error.code || '' }));
             }
 
             const candidate = Array.isArray(data?.candidates) ? data.candidates[0] : null;
@@ -3530,9 +3364,13 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             this.addressSearchMarker = marker;
 
             try {
-                await view.goTo({ target: point, zoom: Math.max(view.zoom ?? 0, 17) }, { duration: 600 });
+                await view.goTo({ target: point, zoom: Math.max(view.zoom ?? 0, 17) }, { duration: 600, signal });
             } catch (_) {
                 // Pan during the animation can reject: harmless
+            }
+            if (signal.aborted) {
+                this.setState({ addressSearchLoading: false });
+                return;
             }
 
             this.setState({
@@ -3540,6 +3378,10 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 addressSearchLoading: false
             });
         } catch (err: any) {
+            if (isAbortError(err)) {
+                this.setState({ addressSearchLoading: false });
+                return;
+            }
             // eslint-disable-next-line no-console
             console.error('[mailing-labels] /findAddressCandidates failed:', err);
             this.setState({
@@ -3571,9 +3413,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         if (bufferDistance > 0) {
             try {
                 const isGeographic = view.spatialReference?.isWGS84 || view.spatialReference?.isWebMercator;
-                let bufferResult = isGeographic
-                    ? geometryEngine.geodesicBuffer(searched.point, bufferDistance, bufferUnit as any)
-                    : geometryEngine.buffer(searched.point, bufferDistance, bufferUnit as any);
+                if (isGeographic) await loadGeometryOperators();
+                let bufferResult = bufferGeometry(searched.point, bufferDistance, bufferUnit, isGeographic);
                 if (Array.isArray(bufferResult)) bufferResult = bufferResult[0];
                 if (bufferResult) queryGeometry = bufferResult;
             } catch (_) {
@@ -3645,6 +3486,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 this.showMessage('success', __t("lengthFeatureSSelectedAtLabel", { length: features.length, label: searched.label }));
             }
         } catch (err: any) {
+            if (isAbortError(err)) return;
             this.beacon?.error(err, 'search');
             this.showMessage('error', __t("failedToQueryFeaturesAtThat"));
         }
@@ -3745,6 +3587,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 try {
                     features = await this.queryAllFeaturesWithPagination(undefined, currentLayer)
                 } catch (allFeaturesError) {
+                    if (isAbortError(allFeaturesError)) return
                     this.showMessage('error', __t("unableToRetrieveFeaturesFromThe"))
                     return
                 }
@@ -3838,6 +3681,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 try {
                     features = await this.queryAllFeaturesWithPagination()
                 } catch (allFeaturesError) {
+                    if (isAbortError(allFeaturesError)) return;
                     this.showMessage('error', __t("unableToRetrieveFeaturesFromThe"));
                     return;
                 }
@@ -3925,7 +3769,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
                 this.showMessage('info', __t("queryQueryCountRequestingNumRecordsStarting", { queryCount: queryCount, num: query.num, start: start }));
 
-                const result = await targetLayer.queryFeatures(query);
+                const result = await targetLayer.queryFeatures(query, this.workOptions());
 
                 this.showMessage('info', __t("queryQueryCountReceivedValueRecordsExceededTransferLimit", { queryCount: queryCount, value: result.features?.length || 0, exceededTransferLimit: result.exceededTransferLimit }));
 
@@ -3947,6 +3791,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                     break;
                 }
             } catch (error: any) {
+                if (isAbortError(error)) throw error;
                 this.showMessage('error', __t("queryQueryCountFailedMessage", { queryCount: queryCount, message: error.message }));
 
                 if (start === 0) {
@@ -3962,10 +3807,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                             simpleQuery.spatialRelationship = 'intersects';
                         }
 
-                        const fallbackResult = await targetLayer.queryFeatures(simpleQuery);
+                        const fallbackResult = await targetLayer.queryFeatures(simpleQuery, this.workOptions());
                         this.showMessage('info', __t("fallbackQueryReturnedValueRecords", { value: fallbackResult.features?.length || 0 }));
                         return fallbackResult.features || [];
                     } catch (fallbackError: any) {
+                        if (isAbortError(fallbackError)) throw fallbackError;
                         this.showMessage('error', __t("fallbackQueryAlsoFailedMessage", { message: fallbackError.message }));
                         throw fallbackError;
                     }
@@ -4186,11 +4032,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             if (this.state.mapView?.view) {
                 this.state.mapView.view.container.style.cursor = 'default';
 
-                // Re-enable popups
-                if (this.state.mapView.view.popup) {
-                    this.state.mapView.view.popup.autoOpenEnabled = true;
-                }
             }
+            this.releasePopups('delete');
 
             // Remove delete click handler
             if (this.deleteClickHandler) {
@@ -4296,9 +4139,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             try {
                 const view = this.state.mapView!.view;
                 const isGeographic = view.spatialReference?.isWGS84 || view.spatialReference?.isWebMercator;
-                let bufferResult = isGeographic
-                    ? geometryEngine.geodesicBuffer(point, bufferDistance, bufferUnit as any)
-                    : geometryEngine.buffer(point, bufferDistance, bufferUnit as any);
+                let bufferResult = bufferGeometry(point, bufferDistance, bufferUnit, isGeographic);
 
                 if (Array.isArray(bufferResult)) {
                     bufferResult = bufferResult[0];
@@ -4363,9 +4204,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 if (bufferDistance > 0) {
                     try {
                         const isGeographic = view.spatialReference?.isWGS84 || view.spatialReference?.isWebMercator;
-                        let bufferResult = isGeographic
-                            ? geometryEngine.geodesicBuffer(point, bufferDistance, bufferUnit as any)
-                            : geometryEngine.buffer(point, bufferDistance, bufferUnit as any);
+                        if (isGeographic) await loadGeometryOperators();
+                        let bufferResult = bufferGeometry(point, bufferDistance, bufferUnit, isGeographic);
 
                         if (Array.isArray(bufferResult)) {
                             bufferResult = bufferResult[0];
@@ -4420,7 +4260,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
                     allGeometries.push(queryGeometry);
                 } catch (err) {
-                    // Query failed for this point, continue with others
+                    // Cancelled: stop the whole drawing. Otherwise carry on with the other points.
+                    if (isAbortError(err)) return;
                 }
             }
 

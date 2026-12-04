@@ -4,7 +4,7 @@
 
 An ArcGIS Experience Builder custom widget that generates print-ready mailing labels from web map layer data. Find features by address search, drawing, or click, then export to PDF or CSV in a standard Avery layout.
 
-Built and tested on Experience Builder Developer Edition 1.19 and 1.20 (React 19). The 1.18 line is no longer maintained.
+Built and tested on Experience Builder Developer Edition 1.22 (React 19, Maps SDK for JavaScript 5.2). It also runs on 1.20 and 1.21. The 1.18 and 1.19 lines are no longer maintained.
 
 ## Where to find this widget
 
@@ -42,10 +42,10 @@ See the Esri Community thread for the full changelog going back to the original 
 
 ## Requirements
 
-- ArcGIS Experience Builder Developer Edition 1.19 or 1.20.
+- ArcGIS Experience Builder Developer Edition 1.22 (1.20 and 1.21 also work).
 - A Feature Layer input. Map services and related tables are not supported.
 - Selection cap of 2,000 records.
-- jsPDF (auto-installed via the widget's `package.json` during `npm install` in the EB `client` folder).
+- jsPDF (installed from the widget's `package.json` when you run `pnpm install` in the EB `client` folder).
 - A geocoding service URL if you want address search.
 
 ## Install
@@ -55,7 +55,7 @@ See the Esri Community thread for the full changelog going back to the original 
    ```
    <ExB Install>/client/your-extensions/widgets/mailing-labels/
    ```
-3. From the `client` folder, run `npm install`. Experience Builder picks up the widget's dependencies automatically.
+3. From the `client` folder, run `pnpm install` (Experience Builder 1.22 uses pnpm; use `npm install` on an older release whose `client` folder has a `package-lock.json`). This installs the widget's dependencies.
 4. Restart Experience Builder.
 
 ### The release zip and the editor shims

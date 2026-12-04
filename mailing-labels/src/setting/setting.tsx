@@ -262,9 +262,21 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         }
     }
 
-    private fetchLayerDefinition = async (url: string): Promise<any> => {
+    /**
+     * Ask an ArcGIS REST endpoint for JSON. A token goes in a POST form body, never in the
+     * address, where it would end up in browser history, proxy and server logs. Public
+     * services are asked with a plain GET.
+     */
+    private restRequest = async (url: string, params: { [key: string]: string }): Promise<Response> => {
         const token = await this.tokenFor(url)
-        const resp = await fetch(`${url}?f=json${token ? `&token=${encodeURIComponent(token)}` : ''}`, { method: 'GET' })
+        const body = new URLSearchParams({ ...params, f: 'json' })
+        if (!token) return fetch(`${url}?${body.toString()}`, { method: 'GET' })
+        body.set('token', token)
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+    }
+
+    private fetchLayerDefinition = async (url: string): Promise<any> => {
+        const resp = await this.restRequest(url, {})
         if (!resp.ok) throw new Error('layerSourceLoadFailed')
         const data = await resp.json()
         // ArcGIS error responses come back as 200s with an `error` payload
@@ -363,9 +375,7 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
         }
         set('checking', __t('layerFilterChecking'))
         try {
-            const token = await this.tokenFor(url)
-            const params = `where=${encodeURIComponent(where)}&returnCountOnly=true&f=json${token ? `&token=${encodeURIComponent(token)}` : ''}`
-            const resp = await fetch(`${url}/query?${params}`, { method: 'GET' })
+            const resp = await this.restRequest(`${url}/query`, { where, returnCountOnly: 'true' })
             const data = resp.ok ? await resp.json() : null
             if (!data || data.error || typeof data.count !== 'number') { set('error', __t('layerFilterRejected')); return }
             set('ok', __t('layerFilterCount', { count: data.count }))
@@ -832,7 +842,8 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
 
         try {
             // The service root in JSON form returns capabilities/serviceDescription/etc.
-            const resp = await fetch(`${baseUrl}?f=json`, { method: 'GET' })
+            // A secured service gets the signed-in user's token in the request body (restRequest).
+            const resp = await this.restRequest(baseUrl, {})
             if (!resp.ok) {
                 this.setState({ geocodeTestStatus: 'error', geocodeTestMessage: __t('geocodeHttpStatus', { status: resp.status }) })
                 return

@@ -2,6 +2,31 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.8.2 (2026-12-04)
+
+### Fixed
+
+- Map popups are turned off and back on through the map's own `popupDisabled` switch in Experience Builder 1.22 (the view's `popupEnabled` only on maps without it). When the widget is done with the map, popups go back to what the app had, instead of always being turned on. Add mode, Delete mode, parcel picking and the open widget each hold popups off on their own, so ending one does not bring popups back while another still needs map clicks.
+- Closing or reopening the widget no longer clears the map's own graphics, which belong to the app and to other widgets.
+- The settings panel sends the sign-in token in the request body, never in the web address, when it reads a layer that is not in the map or checks its filter.
+- Address service errors are now translated instead of always showing in English.
+- Highlights no longer change the map. The widget used to turn off the map's own highlight color while it was open (which also hid other widgets' highlights), set a deprecated highlight option on every feature layer, cleared a private highlight setting, and set every layer's highlight to cyan when it closed. Selected records are now shown only with the widget's own graphics, as they already were on screen, and the map's highlight settings are never touched.
+- A hidden layer no longer flashes on for a moment when its records are highlighted.
+- Connecting to a map no longer clears the feature effects and layer view filters that the app or other widgets set.
+- Selections are highlighted even when drawing is turned off in the settings.
+- A secured address service on your portal or a federated server now works: the signed-in user's token is sent in the request body, never in the address. The settings Test button uses the token too.
+- Layer queries, map zooms and address lookups are cancelled, not only ignored, when the selection is cleared, the widget closes, Escape is pressed, a new drawing starts or the map changes. A cancelled request no longer shows an error. In Select parcels, a new search or lookup cancels the old one, and Stop picking cancels pending picks.
+- The two hidden map layers the widget adds have translated titles.
+
+### Changed
+
+- Geometry work (buffers, the shape checks, parcel union) uses the Maps SDK geometry operators instead of the deprecated geometryEngine. On Experience Builder 1.22 the SDK 5.2 names (for example `bufferExecute`) are used; on 1.20 and 1.21 the older `execute` names, so those releases keep working.
+
+### Tests
+
+- New tests for popup control (map component and view fallback, restoring the app's setting, several holds at once, map switch), the widget's holds while open, in Add and Delete modes and during parcel picking, keeping the map's graphics, the token in the request body and the translated address errors.
+- New tests for the geometry operators under both SDK naming schemes, highlights that use no layer view and leave hidden layers hidden, cancelling a selection, the address lookup and parcel picks, the address service token (POST for a secured service, plain GET for a public one) and the translated layer titles.
+
 ## 1.8.1 (2026-12-03)
 
 ### Fixed

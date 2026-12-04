@@ -19,14 +19,15 @@ export function inheritedParcelLayerId(config: any): string {
     return config?.parcelSearchLayer === 'physical' ? physical || owner : owner || physical
 }
 
-/** Fetch full boundaries in the map's spatial reference, never display-generalized geometry. */
-export async function queryParcelGeometry(layer: any, objectId: number | string, spatialReference: any): Promise<any> {
+/** Fetch full boundaries in the map's spatial reference, never display-generalized geometry.
+ *  The optional signal cancels the request when the lookup is no longer wanted. */
+export async function queryParcelGeometry(layer: any, objectId: number | string, spatialReference: any, signal?: AbortSignal): Promise<any> {
     const query = layer.createQuery()
     query.objectIds = [objectId]
     query.returnGeometry = true
     query.outFields = [layer.objectIdField]
     query.outSpatialReference = spatialReference
-    const result = await layer.queryFeatures(query)
+    const result = await layer.queryFeatures(query, signal ? { signal } : undefined)
     const geometry = result.features[0]?.geometry
     if (geometry?.type !== 'polygon') throw new Error('parcelSearchNoGeometry')
     return geometry

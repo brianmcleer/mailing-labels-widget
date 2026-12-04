@@ -7,8 +7,7 @@ import { queryParcelGeometry, combinedParcelGeometry, SelectedParcel } from '../
 import Graphic from 'esri/Graphic'
 // @ts-ignore -- Experience Builder resolves the Maps SDK runtime module.
 import GraphicsLayer from 'esri/layers/GraphicsLayer'
-// @ts-ignore -- Experience Builder resolves the Maps SDK runtime module.
-import geometryEngine from 'esri/geometry/geometryEngine'
+import { unionGeometries } from '../geometry-ops'
 
 interface Props {
     active?: boolean
@@ -46,12 +45,20 @@ export default function ParcelSearch(props: Props) {
     const [message, setMessage] = React.useState('')
     const selected = React.useRef<SelectedParcel[]>([])
     const request = React.useRef(0)
+    // Cancels the running search or lookup when a new one starts, the parcels are cleared or the panel closes
+    const requestAbort = React.useRef<AbortController>(new AbortController())
+    /** Start a new search or lookup. The old one stops: its result would be ignored anyway. */
+    const nextRequest = (): number => {
+        requestAbort.current.abort()
+        requestAbort.current = new AbortController()
+        return ++request.current
+    }
     const pickEpoch = React.useRef(0)
     const selectionVersion = React.useRef(0)
     const previewLayer = React.useRef<any>(null)
     const lastBuffer = React.useRef([props.bufferDistance, props.bufferUnit])
     const lastAddressType = React.useRef(props.addressType)
-    const combined = () => combinedParcelGeometry(selected.current, geometries => geometryEngine.union(geometries))
+    const combined = () => combinedParcelGeometry(selected.current, geometries => unionGeometries(geometries))
     const stopPicking = () => { pickEpoch.current++; setPicking(false) }
 
     React.useEffect(() => {
@@ -62,7 +69,7 @@ export default function ParcelSearch(props: Props) {
         view.map.add(overlay)
         previewLayer.current = overlay
         return () => {
-            request.current++; selectionVersion.current++
+            nextRequest(); selectionVersion.current++
             previewLayer.current = null
             view.map.remove(overlay); overlay.destroy()
         }
@@ -98,24 +105,24 @@ export default function ParcelSearch(props: Props) {
         if (selected.current.length >= 100) { setMessage('parcelSelectionLimit'); return }
         updateParcels([...selected.current, parcel]); setMessage('parcelAdded')
     }
-    const zoomToParcels = async () => {
+    const zoomToParcels = async (signal?: AbortSignal) => {
         if (!selected.current.length) return
         try {
             const geometry = combined()
-            await view.goTo(geometry.extent?.expand(1.3) || geometry, { duration: 600 })
+            await view.goTo(geometry.extent?.expand(1.3) || geometry, { duration: 600, signal })
         } catch { /* Interrupted navigation must not prevent selection or buffering. */ }
     }
     React.useEffect(() => {
         if (!picking || props.active === false) return
         let current = true
+        const picks = new AbortController()
         const epoch = pickEpoch.current
         const isCurrent = () => current && epoch === pickEpoch.current
         let queue = Promise.resolve()
         const oldCursor = view.container?.style.cursor
-        const oldPopups = view.popupEnabled
+        // The widget turns map popups off for picking and gives them back afterwards
         props.onPickingChange(true)
         if (view.container) view.container.style.cursor = 'crosshair'
-        view.popupEnabled = false
         const handle = view.on('click', (event: any) => {
             event.stopPropagation()
             if (!event.mapPoint || !isCurrent()) return
@@ -126,14 +133,14 @@ export default function ParcelSearch(props: Props) {
                 if (!isCurrent()) return
                 try {
                     const layer = getLayer()
-                    await layer.load()
+                    await layer.load({ signal: picks.signal })
                     if (!isCurrent()) return
                     if (layer.geometryType !== 'polygon') throw new Error('parcelSearchConfiguration')
                     const query = layer.createQuery()
                     query.geometry = point; query.spatialRelationship = 'intersects'
                     query.returnGeometry = true; query.outSpatialReference = view.spatialReference
                     query.outFields = fieldName ? [layer.objectIdField, fieldName] : [layer.objectIdField]; query.num = 1
-                    const result = await layer.queryFeatures(query)
+                    const result = await layer.queryFeatures(query, { signal: picks.signal })
                     if (!isCurrent()) return
                     const feature = result.features[0]
                     if (!feature) { setMessage('parcelPickNoMatch'); return }
@@ -148,40 +155,41 @@ export default function ParcelSearch(props: Props) {
         const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') stopPicking() }
         document.addEventListener('keydown', escape)
         return () => {
-            current = false; handle.remove(); document.removeEventListener('keydown', escape)
+            current = false; picks.abort(); handle.remove(); document.removeEventListener('keydown', escape)
             if (view.container) view.container.style.cursor = oldCursor || ''
-            view.popupEnabled = oldPopups
             setPendingPicks(0); props.onPickingChange(false)
         }
     }, [picking, props.active, view, layerId, props.layer, fieldName])
 
     const choose = async (id: string, rows = matches) => {
-        const generation = ++request.current
+        const generation = nextRequest()
         setChosen(id); setMessage('')
         const match = rows.find(item => item.id === id)
         if (!match) return
         setBusy(true)
+        const signal = requestAbort.current.signal
         try {
-            const geometry = await queryParcelGeometry(getLayer(), match.objectId, view.spatialReference)
+            const geometry = await queryParcelGeometry(getLayer(), match.objectId, view.spatialReference, signal)
             if (generation !== request.current) return
-            addParcel({ ...match, geometry }); await zoomToParcels()
+            addParcel({ ...match, geometry }); await zoomToParcels(signal)
         } catch (error) {
             if (generation === request.current) setMessage(error.message === 'parcelSearchNoGeometry' ? error.message : 'parcelSearchFailed')
         } finally { if (generation === request.current) setBusy(false) }
     }
     const lookup = async () => {
-        const id = ++request.current
+        const id = nextRequest()
         setBusy(true); setMessage(''); setMatches([]); setChosen('')
+        const signal = requestAbort.current.signal
         try {
             const layer = getLayer()
             if (!layer || layer.type !== 'feature') throw new Error('parcelSearchConfiguration')
-            await layer.load()
+            await layer.load({ signal })
             if (layer.geometryType !== 'polygon') throw new Error('parcelSearchConfiguration')
             const query = layer.createQuery()
             const where = parcelWhere(layer, fieldName, value)
             query.where = query.where ? `(${query.where}) AND (${where})` : where
             query.outFields = [layer.objectIdField, fieldName]; query.returnGeometry = false; query.num = 51
-            const result = await layer.queryFeatures(query)
+            const result = await layer.queryFeatures(query, { signal })
             if (id !== request.current) return
             const rows = result.features.slice(0, 50).map((feature: any) => ({
                 id: String(feature.attributes[layer.objectIdField]), objectId: feature.attributes[layer.objectIdField], label: String(feature.attributes[fieldName])
@@ -203,7 +211,7 @@ export default function ParcelSearch(props: Props) {
         finally { setApplying(false) }
     }
     const clear = () => {
-        request.current++; stopPicking(); setBusy(false); setMatches([]); setChosen(''); setMessage('')
+        nextRequest(); stopPicking(); setBusy(false); setMatches([]); setChosen(''); setMessage('')
         updateParcels([])
     }
     const validBuffer = Number.isFinite(props.bufferDistance) && props.bufferDistance >= 0
@@ -237,7 +245,7 @@ export default function ParcelSearch(props: Props) {
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <TextInput size="sm" value={value} disabled={applying || picking} aria-label={searchLabel}
-                        onChange={(event: any) => { request.current++; setBusy(false); setMatches([]); setChosen(''); setMessage(''); setValue(event.target.value) }}
+                        onChange={(event: any) => { nextRequest(); setBusy(false); setMatches([]); setChosen(''); setMessage(''); setValue(event.target.value) }}
                         onKeyDown={(event: any) => { if (event.key === 'Enter' && value.trim() && !blocked && !picking) { event.preventDefault(); void lookup() } }} />
                 </div>
                 <Button size="sm" disabled={blocked || picking || !value.trim()} onClick={lookup}>{t('parcelSearchFind')}</Button>
@@ -262,7 +270,7 @@ export default function ParcelSearch(props: Props) {
                 </li>)}
             </ul>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <Button size="sm" disabled={!parcels.length || blocked} onClick={zoomToParcels}>{t('parcelZoomSelected')}</Button>
+                <Button size="sm" disabled={!parcels.length || blocked} onClick={() => { void zoomToParcels() }}>{t('parcelZoomSelected')}</Button>
                 <Button size="sm" disabled={applying || (!parcels.length && !picking && !busy)} onClick={clear}>{t('parcelClearSelected')}</Button>
             </div>
         </div>}

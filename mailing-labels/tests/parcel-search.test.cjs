@@ -18,7 +18,7 @@ function load(file, imports = {}) {
     vm.runInNewContext(code, { exports, require: name => imports[name] || fallback, console,
         window: { addEventListener() {}, removeEventListener() {} }, document: { addEventListener() {}, removeEventListener() {} }, localStorage: { getItem: () => null },
         CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail } },
-        setTimeout: () => 0, clearTimeout() {}, URL, Blob })
+        setTimeout: () => 0, clearTimeout() {}, URL, URLSearchParams, Blob, AbortController, XMLHttpRequest: class { constructor() { return new globalThis.TestXHR() } }, fetch: (...args) => globalThis.fetch(...args) })
     return exports
 }
 const { parcelWhere } = load('src/runtime/parcel-query.ts')
@@ -26,6 +26,8 @@ const layerSource = load('src/runtime/layer-source.ts')
 const nameField = load('src/runtime/name-field.ts')
 const linked = load('src/runtime/linked-records.ts')
 const fieldLabels = load('src/runtime/field-labels.ts')
+const popupHold = load('src/runtime/popup-hold.ts')
+const abortWork = load('src/runtime/abort-work.ts')
 const parcelSelection = load('src/runtime/parcel-selection.ts', { './layer-source': layerSource })
 const layer = { fields: [{ name: 'PARCEL', type: 'string' }, { name: 'ID', type: 'big-integer' }, { name: 'VALUE', type: 'double' }] }
 test('exact text query preserves leading zeros, escapes apostrophes and treats wildcards literally', () => {
@@ -59,7 +61,8 @@ function fixture(queryFeatures, extraImports = {}) {
     const Widget = load('src/runtime/widget.tsx', {
         'jimu-core': { React: { PureComponent: Component }, jsx: (type, props) => ({ type, key: props?.key, props }) },
         'esri/Graphic': Graphic,
-        'esri/geometry/geometryEngine': { geodesicBuffer: (g, d, u) => { buffers.push([g, d, u]); return buffered } },
+        './geometry-ops': { loadGeometryOperators: async () => {}, bufferGeometry: (g, d, u, geodesic) => { buffers.push([g, d, u, geodesic]); return buffered } },
+        './abort-work': abortWork,
         './translations/default': messages,
         './i18n-t': { __setIntl() {}, __t: id => messages[id] || id, __tc: value => value },
         './parcel-selection': parcelSelection,
@@ -67,6 +70,7 @@ function fixture(queryFeatures, extraImports = {}) {
         './name-field': nameField,
         './linked-records': linked,
         './field-labels': fieldLabels,
+        './popup-hold': popupHold,
         './layout': load('src/runtime/layout.ts'),
         ...extraImports,
         '../config': { LABEL_FORMATS: { avery5160: { width: 189, height: 72, labelsPerRow: 3, rowsPerPage: 10 } } }
@@ -110,6 +114,7 @@ test('invalidating an in-flight selection prevents it restoring records', async 
     let finish
     const f = fixture(() => new Promise(resolve => { finish = resolve }))
     const pending = f.instance.applyParcelGeometry({ type: 'polygon' }, () => true)
+    await new Promise(resolve => setImmediate(resolve))
     f.instance.parcelSearchRevision++
     finish({ features: [{ attributes: { OID: 9 } }] })
     await pending
@@ -123,7 +128,7 @@ test('parcel layer inherits original configuration, including owner-only apps', 
 })
 
 function panelFixture(options = {}) {
-    const slots = [], effects = [], overlays = [], zooms = [], queries = [], clicks = new Set()
+    const slots = [], effects = [], overlays = [], zooms = [], queries = [], signals = [], clicks = new Set()
     let cursor = 0, output, invalidations = 0, applied, picking = false
     const React = {
         useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next }] },
@@ -140,7 +145,7 @@ function panelFixture(options = {}) {
         'jimu-core': { React }, 'jimu-ui': { Button: 'button', TextInput: 'input', Select: 'select', Option: 'option' },
         'react/jsx-runtime': { jsx, jsxs: jsx }, '../theme': { useTokens: () => ({ primary: '#123456' }) },
         '../parcel-query': { parcelWhere }, '../parcel-selection': parcelSelection,
-        'esri/geometry/geometryEngine': { union: items => { union.parts = items; return union } },
+        '../geometry-ops': { unionGeometries: items => { union.parts = items; return union } },
         'esri/Graphic': class { constructor(properties) { Object.assign(this, properties) } },
         'esri/layers/GraphicsLayer': class {
             graphics = []
@@ -152,8 +157,8 @@ function panelFixture(options = {}) {
     const source = {
         type: 'feature', geometryType: 'polygon', fields: layer.fields, objectIdField: 'OID', load: async () => {},
         createQuery: () => ({ where: 'ACTIVE = 1' }),
-        queryFeatures: async query => {
-            queries.push(query)
+        queryFeatures: async (query, requestOptions) => {
+            queries.push(query); signals.push(requestOptions?.signal)
             if (options.query) return options.query(query, geometries)
             const ids = query.geometry ? [query.geometry.id] : query.objectIds || (options.single ? [1] : [1, 2])
             return { features: ids.map(id => ({ attributes: { PARCEL: '00' + id, OID: id }, geometry: geometries[id - 1] })) }
@@ -183,7 +188,7 @@ function panelFixture(options = {}) {
     const flush = async () => { await new Promise(resolve => setImmediate(resolve)); render() }
     const cleanup = () => slots.forEach(slot => slot?.cleanup?.())
     render()
-    return { props, nodes, button, input, choose, click, flush, cleanup, overlays, zooms, queries, geometries,
+    return { props, nodes, button, input, choose, click, flush, cleanup, overlays, zooms, queries, signals, geometries,
         get invalidations() { return invalidations }, get applied() { return applied }, get picking() { return picking } }
 }
 
@@ -235,7 +240,10 @@ test('stopping map picks discards late service responses and restores map contro
     const f = panelFixture({ query: () => new Promise(resolve => { finish = resolve }) })
     f.button('parcelPickOnMap').onClick(); f.nodes(); f.click(1)
     await f.flush()
+    assert.equal(f.signals[0].aborted, false)
     f.button('parcelStopPicking').onClick(); f.nodes()
+    // The pick query is cancelled, not only ignored
+    assert.equal(f.signals[0].aborted, true)
     finish({ features: [{ attributes: { OID: 1, PARCEL: '001' }, geometry: f.geometries[0] }] })
     await f.flush()
     assert.equal(f.overlays[0].graphics.length, 0)
@@ -572,7 +580,7 @@ function outsideFixture(options = {}) {
     }
     class Polygon { constructor(properties) { Object.assign(this, properties); this.type = 'polygon' } }
     const f = fixture(async () => ({ features: [] }), { 'esri/layers/FeatureLayer': FeatureLayer, 'esri/geometry/Polygon': Polygon,
-        ...(options.intersects ? { 'esri/geometry/geometryEngine': { intersects: options.intersects } } : {}) })
+        ...(options.intersects ? { './geometry-ops': { geometriesIntersect: options.intersects } } : {}) })
     const mapLayers = { points: { id: 'points', objectIdField: 'OID', createQuery: () => ({}) } }
     const messages = []
     f.instance.showMessage = (type, text) => messages.push([type, text])
@@ -685,7 +693,7 @@ test('click selection on a layer outside the map queries the service around the 
     assert.equal(added[0], hit.geometry)
 })
 
-test('the graphics layer exists whenever a layer outside the map is used, even with drawing off', () => {
+test('the graphics layer that carries the highlight exists even with drawing off, with a translated title', () => {
     const made = []
     class GraphicsLayer { constructor(properties) { Object.assign(this, properties); made.push(this) } }
     const f = fixture(async () => ({ features: [] }), { 'esri/layers/GraphicsLayer': GraphicsLayer })
@@ -693,10 +701,9 @@ test('the graphics layer exists whenever a layer outside the map is used, even w
     const view = { map: { add() {} }, on: (name, fn) => clicks.push(name) }
     f.instance.props.config = { enableGeometrySelection: false, selectionMethod: 'both', selectedLayerId: 'points' }
     f.instance.setupGraphicsLayer({ view })
-    assert.equal(made.length, 0)
-    f.instance.props.config = { enableGeometrySelection: false, selectionMethod: 'both', selectedLayerSource: 'external', selectedLayerUrl: URL0 }
-    f.instance.setupGraphicsLayer({ view })
     assert.equal(made.length, 1)
+    assert.equal(made[0].title, messages.selectionLayerTitle)
+    assert.equal(made[0].listMode, 'hide')
     assert.deepEqual(clicks, [])
     f.instance.props.config = { ...f.instance.props.config, enableGeometrySelection: true }
     f.instance.setupGraphicsLayer({ view })
@@ -951,7 +958,7 @@ test('the unused Selection layer setting is gone and the filter box is offered f
     assert.doesNotMatch(setting, /uiSelectionLayer/)
     assert.doesNotMatch(setting, /onSelectionLayerChange/)
     assert.match(setting, /onExternalWhereChange\(kind, evt\.target\.value\)/)
-    assert.match(setting, /returnCountOnly=true/)
+    assert.match(setting, /returnCountOnly: 'true'/)
     assert.doesNotMatch(read('src/runtime/widget.tsx'), /selectionLayerId/)
 })
 
@@ -1142,4 +1149,302 @@ test('settings offer a name for each address part and show the new names on the 
     assert.doesNotMatch(read('src/runtime/field-labels.ts'), /from ['"](esri|jimu)/)
     const strings = load('src/setting/translations/default.ts').default
     for (const id of ['fieldNamesTitle', 'fieldNamesHelp', 'fieldNameFor', 'sortByLabelAToZ']) assert.equal(typeof strings[id], 'string', id)
+})
+
+// ---- 1.8.2: Esri check (Maps SDK 5.2 in Experience Builder 1.22) ----
+const mapComponent = (disabled = false) => ({ popupDisabled: disabled, closed: 0, closePopup () { this.closed++ } })
+const plainView = (enabled = true) => ({ popupEnabled: enabled, closed: 0, closePopup () { this.closed++ } })
+
+test('popups go through the arcgis-map component, and fall back to the view only without one', () => {
+    const component = mapComponent(false), view = plainView(true)
+    popupHold.writePopupDisabled({ mapComponent: component, view }, true)
+    assert.equal(component.popupDisabled, true)
+    assert.equal(view.popupEnabled, true)   // the view is left alone when the component exists
+    assert.equal(popupHold.readPopupDisabled({ mapComponent: component, view }), true)
+    popupHold.writePopupDisabled({ view }, true)
+    assert.equal(view.popupEnabled, false)
+    assert.equal(popupHold.readPopupDisabled({ view }), true)
+    assert.equal(popupHold.readPopupDisabled(null), false)
+    popupHold.writePopupDisabled(null, true)   // no map: nothing to do, no error
+})
+
+test('popups come back to what the app had, never forced on, after the last hold', () => {
+    const component = mapComponent(false), target = { mapComponent: component, view: plainView() }
+    const hold = new popupHold.PopupHold()
+    hold.hold(target, 'widget')
+    assert.equal(component.popupDisabled, true)
+    assert.equal(component.closed, 1)   // an open popup is closed when popups go off
+    hold.hold(target, 'delete')
+    hold.release('widget')
+    assert.equal(component.popupDisabled, true)   // Delete mode still needs them off
+    hold.release('delete')
+    assert.equal(component.popupDisabled, false)
+    hold.release('delete')   // releasing twice changes nothing
+    assert.equal(component.popupDisabled, false)
+
+    // An app that keeps popups off: the widget must not turn them on
+    const off = mapComponent(true), hold2 = new popupHold.PopupHold()
+    hold2.hold({ mapComponent: off }, 'widget')
+    hold2.releaseAll()
+    assert.equal(off.popupDisabled, true)
+
+    // A new map: the first one gets its popups back before the second is held
+    const first = mapComponent(false), second = mapComponent(false), hold3 = new popupHold.PopupHold()
+    hold3.hold({ mapComponent: first }, 'widget')
+    hold3.hold({ mapComponent: second }, 'widget')
+    assert.equal(first.popupDisabled, false)
+    assert.equal(second.popupDisabled, true)
+    assert.equal(hold3.isHolding('widget'), true)
+})
+
+test('the widget holds popups while open and in Add, Delete and parcel picking, and gives them back on close', () => {
+    const f = fixture(async () => ({ features: [] }))
+    const i = f.instance
+    const component = mapComponent(false)
+    const view = { ...plainView(true), container: { style: { cursor: '' } }, on: () => ({ remove () {} }),
+        map: { layers: { forEach () {} } }, graphics: { removeAll () { throw new Error('view.graphics must not be cleared') } } }
+    i.state.mapView = { mapComponent: component, view }
+    i.state.widgetOpen = true
+    i.state.selections = []
+    i.clearAllHighlights = () => {}
+    i.setMapHighlightsHidden = () => {}
+    i.resetWidgetState = () => {}
+    i.handleWidgetReopen()
+    assert.equal(component.popupDisabled, true)
+    i.state.isDeleteMode = false
+    i.toggleDeleteMode()
+    i.state.isDeleteMode = true
+    i.setParcelPicking(true)   // parcel picking ends Delete mode
+    i.setParcelPicking(false)
+    assert.equal(component.popupDisabled, true)   // still open: the widget hold remains
+    i.handleWidgetClose()
+    assert.equal(component.popupDisabled, false)
+    assert.equal(view.popupEnabled, true)
+
+    // With "suppress map popups" off, the open widget leaves popups as they are
+    i.props.config = { suppressMapPopups: false }
+    i.handleWidgetReopen()
+    assert.equal(component.popupDisabled, false)
+    const source = read('src/runtime/widget.tsx')
+    assert.doesNotMatch(source, /popupEnabled\s*=/)
+    assert.doesNotMatch(source, /autoOpenEnabled|autoCloseEnabled/)
+    assert.doesNotMatch(source, /view\.graphics\.removeAll/)
+    assert.doesNotMatch(read('src/runtime/components/ParcelSearch.tsx'), /popupEnabled/)
+})
+
+test('settings send a portal token in a POST body, never in the address', async () => {
+    const calls = []
+    const Setting = load('src/setting/setting.tsx', {
+        './translations/default': { __esModule: true, default: load('src/setting/translations/default.ts').default },
+        '../runtime/layer-source': layerSource, '../runtime/field-labels': fieldLabels
+    }).default
+    const fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ count: 3, fields: [] }) } }
+    const run = async token => {
+        const instance = new Setting({ id: 's', config: {}, onSettingChange () {} })
+        instance.tokenFor = async () => token   // the signed-in portal's token, or none for a public service
+        const previous = globalThis.fetch
+        globalThis.fetch = fetch
+        try { return await instance.restRequest(URL0 + '/query', { where: "NAME = 'O''Hara'", returnCountOnly: 'true' }) } finally { globalThis.fetch = previous }
+    }
+    await run('secret-token')
+    assert.equal(calls[0].init.method, 'POST')
+    assert.equal(calls[0].url, URL0 + '/query')
+    assert.doesNotMatch(calls[0].url, /token/)
+    const body = new URLSearchParams(calls[0].init.body)
+    assert.equal(body.get('token'), 'secret-token')
+    assert.equal(body.get('f'), 'json')
+    assert.equal(body.get('where'), "NAME = 'O''Hara'")
+    await run('')
+    assert.equal(calls[1].init.method, 'GET')
+    assert.doesNotMatch(calls[1].url, /token/)
+    assert.equal(new URL(calls[1].url).searchParams.get('returnCountOnly'), 'true')
+    assert.doesNotMatch(read('src/setting/setting.tsx'), /[?&]token=/)
+})
+
+test('address service errors reach the user through the translator', () => {
+    const source = read('src/runtime/widget.tsx')
+    assert.doesNotMatch(source, /new Error\(`HTTP /)
+    assert.doesNotMatch(source, /Network error contacting the geocoder/)
+    assert.doesNotMatch(source, /`Geocoder error \$\{/)
+    for (const id of ['geocoderHttpStatus', 'geocoderNetworkError', 'geocoderErrorCode']) assert.equal(typeof messages[id], 'string', id)
+    assert.match(messages.geocoderHttpStatus, /\{status\}/)
+})
+
+// ---- 1.8.2 Esri check, part 2: operators, highlights, cancelling, geocoder token, layer titles ----
+
+const widgetSource = fs.readFileSync(path.join(root, 'src/runtime/widget.tsx'), 'utf8')
+const panelSource = fs.readFileSync(path.join(root, 'src/runtime/components/ParcelSearch.tsx'), 'utf8')
+
+function operatorModules(names) {
+    const calls = []
+    const make = (prefix, result) => names === 'new'
+        ? { [`${prefix}Execute`]: (...args) => { calls.push([`${prefix}Execute`, ...args]); return result } }
+        : { execute: (...args) => { calls.push(['execute', ...args]); return result } }
+    let loaded = false
+    const geodesic = names === 'new'
+        ? { ...make('geodesicBuffer', { type: 'polygon', geodesic: true }), geodesicBufferIsLoaded: () => loaded, geodesicBufferLoad: async () => { calls.push(['load']); loaded = true } }
+        : { ...make('geodesicBuffer', { type: 'polygon', geodesic: true }), isLoaded: () => loaded, load: async () => { calls.push(['load']); loaded = true } }
+    const union = names === 'new'
+        ? { unionExecuteMany: items => { calls.push(['unionExecuteMany', items]); return { type: 'polygon', parts: items } } }
+        : { executeMany: items => { calls.push(['executeMany', items]); return { type: 'polygon', parts: items } } }
+    const ops = load('src/runtime/geometry-ops.ts', {
+        'esri/geometry/operators/bufferOperator': make('buffer', { type: 'polygon', planar: true }),
+        'esri/geometry/operators/geodesicBufferOperator': geodesic,
+        'esri/geometry/operators/intersectsOperator': make('intersects', true),
+        'esri/geometry/operators/equalsOperator': make('equals', true),
+        'esri/geometry/operators/distanceOperator': make('distance', 42),
+        'esri/geometry/operators/containsOperator': make('contains', false),
+        'esri/geometry/operators/unionOperator': union
+    })
+    return { ops, calls }
+}
+
+for (const names of ['new', 'old']) test(`geometry operators use the ${names === 'new' ? 'SDK 5.2 *Execute names' : 'execute() names of EB 1.20 and 1.21'}`, async () => {
+    const { ops, calls } = operatorModules(names)
+    const shape = { type: 'point' }
+    assert.equal(ops.bufferGeometry(shape, 100, 'feet', false).planar, true)
+    assert.equal(JSON.stringify(calls.at(-1)), JSON.stringify([names === 'new' ? 'bufferExecute' : 'execute', shape, 100, { unit: 'feet' }]))
+    await ops.loadGeometryOperators(); await ops.loadGeometryOperators()
+    assert.equal(calls.filter(call => call[0] === 'load').length, 1)
+    assert.equal(ops.bufferGeometry(shape, 2, 'miles', true).geodesic, true)
+    assert.equal(JSON.stringify(calls.at(-1)), JSON.stringify([names === 'new' ? 'geodesicBufferExecute' : 'execute', shape, 2, { unit: 'miles' }]))
+    assert.equal(ops.geometriesIntersect(shape, shape), true)
+    assert.equal(ops.geometriesEqual(shape, shape), true)
+    assert.equal(ops.geometryContains(shape, shape), false)
+    assert.equal(ops.planarDistance(shape, shape, 'meters'), 42)
+    assert.equal(JSON.stringify(calls.at(-1)), JSON.stringify([names === 'new' ? 'distanceExecute' : 'execute', shape, shape, { unit: 'meters' }]))
+    assert.equal(ops.unionGeometries([1, 2]).parts.length, 2)
+    assert.equal(calls.at(-1)[0], names === 'new' ? 'unionExecuteMany' : 'executeMany')
+    assert.throws(() => ops.operatorFunction({}, 'missingExecute'), /not available/)
+})
+
+test('no deprecated geometryEngine, layer view highlightOptions or private highlight state remains', () => {
+    for (const source of [widgetSource, panelSource]) {
+        assert.ok(!/geometryEngine\s*[.(]|from 'esri\/geometry\/geometryEngine'/.test(source))
+        assert.ok(!/highlightOptions|_highlightIds|setMapHighlightsHidden/.test(source))
+        assert.ok(!/view\.highlights/.test(source), 'the map\'s highlight groups are left alone')
+    }
+    // Other widgets' feature effects and layer view filters are not cleared on map change
+    assert.ok(!/featureEffect\s*=\s*null|\.filter\s*=\s*null/.test(widgetSource))
+})
+
+test('highlighting draws graphics only: no layer view highlight and hidden layers stay hidden', async () => {
+    const f = fixture(async () => ({ features: [] }))
+    const added = []
+    f.instance.state.graphicsLayer = { graphics: { filter: () => [] }, add: graphic => added.push(graphic), remove() {} }
+    f.instance.clearAllHighlights = () => {}
+    let whenLayerView = 0
+    f.instance.state.mapView = { view: { whenLayerView: async () => { whenLayerView++; return { highlight() { throw new Error('not used') } } } } }
+    const hidden = { visible: false, objectIdField: 'OID' }
+    let toggled = 0
+    const watched = new Proxy(hidden, { set(target, key, value) { if (key === 'visible') toggled++; target[key] = value; return true } })
+    const features = [{ attributes: { OID: 4 }, geometry: { type: 'polygon' } }, { attributes: { OID: 5 }, geometry: { type: 'point' } }]
+    await f.instance.realHighlightSelectedFeatures(features, watched)
+    assert.equal(whenLayerView, 0)
+    assert.equal(toggled, 0)
+    assert.equal(hidden.visible, false)
+    assert.deepEqual(added.map(graphic => graphic.attributes.originalObjectId), [4, 5])
+    assert.ok(added.every(graphic => graphic.attributes.isHighlight))
+    assert.equal(f.instance.state.selectedFeatures, features)
+})
+
+test('abort helpers recognise cancelled requests and hand out a fresh signal after cancel', () => {
+    assert.equal(abortWork.isAbortError({ name: 'AbortError' }), true)
+    assert.equal(abortWork.isAbortError({ details: { name: 'AbortError' } }), true)
+    assert.equal(abortWork.isAbortError(new Error('offline')), false)
+    assert.equal(abortWork.isAbortError(null), false)
+    const work = new abortWork.WorkCanceller()
+    const first = work.signal
+    work.cancel()
+    assert.equal(first.aborted, true)
+    assert.equal(work.signal.aborted, false)
+})
+
+test('clearing or closing cancels a selection query in flight, and the cancelled query shows no error', async () => {
+    let finish, requestOptions
+    const f = fixture((query, options) => { requestOptions = options; return new Promise((resolve, reject) => { finish = { resolve, reject } }) })
+    const shown = []
+    f.instance.showMessage = (type, text) => shown.push([type, text])
+    const pending = f.instance.applyParcelGeometry({ type: 'polygon' }, () => true)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(requestOptions.signal.aborted, false)
+    f.instance.cancelWork()
+    assert.equal(requestOptions.signal.aborted, true)
+    const abort = new Error('Aborted'); abort.name = 'AbortError'
+    finish.reject(abort)
+    await pending
+    assert.equal(f.instance.state.selectedFeatureCount, 0)
+    assert.deepEqual(shown, [])
+    // Work started after the cancel gets a live signal
+    assert.equal(f.instance.workOptions().signal.aborted, false)
+})
+
+test('every layer query and goTo in the widget and the parcel panel can be cancelled', () => {
+    const calls = widgetSource.match(/\.(queryFeatures|queryFeatureCount)\([^)]*\)/g)
+    assert.ok(calls.length >= 8)
+    for (const call of calls) assert.match(call, /workOptions\(\)/, call)
+    assert.match(widgetSource, /goTo\([^;]*signal \}\)/)
+    for (const call of panelSource.match(/\.queryFeatures\([^)]*\)/g)) assert.match(call, /signal/, call)
+    assert.match(panelSource, /goTo\([^;]*signal \}\)/)
+    assert.match(fs.readFileSync(path.join(root, 'src/runtime/parcel-selection.ts'), 'utf8'), /queryFeatures\(query, signal \? \{ signal \} : undefined\)/)
+})
+
+function geocoderXhr() {
+    const sent = []
+    globalThis.TestXHR = class {
+        open(method, url) { this.method = method; this.url = url; this.headers = {} }
+        setRequestHeader(name, value) { this.headers[name] = value }
+        send(body) { this.body = body; sent.push(this); this.status = 200; this.response = { candidates: [] }; this.onload() }
+    }
+    return sent
+}
+
+test('a secured address service gets the token in a POST body, never in the address', async () => {
+    const sent = geocoderXhr()
+    const f = fixture(async () => ({ features: [] }))
+    f.instance.geocodeToken = async () => 'SECRET'
+    await f.instance.geocodeGet('https://gis.example.com/arcgis/rest/services/Loc/GeocodeServer/suggest', { f: 'json', text: '250 N 5th' })
+    assert.equal(sent[0].method, 'POST')
+    assert.equal(sent[0].url, 'https://gis.example.com/arcgis/rest/services/Loc/GeocodeServer/suggest')
+    assert.ok(!sent[0].url.includes('SECRET'))
+    assert.equal(sent[0].headers['Content-Type'], 'application/x-www-form-urlencoded')
+    assert.match(sent[0].body, /(^|&)token=SECRET(&|$)/)
+    assert.match(sent[0].body, /text=250%20N%205th/)
+})
+
+test('a public address service is asked with a plain GET and no token', async () => {
+    const sent = geocoderXhr()
+    const f = fixture(async () => ({ features: [] }))
+    // The test jimu-core has no SessionManager, so there is no session and no token
+    assert.equal(await f.instance.geocodeToken('https://geocode.example.com/GeocodeServer'), '')
+    await f.instance.geocodeGet('https://geocode.example.com/GeocodeServer/suggest', { f: 'json', text: 'Main' })
+    assert.equal(sent[0].method, 'GET')
+    assert.equal(sent[0].url, 'https://geocode.example.com/GeocodeServer/suggest?f=json&text=Main')
+    assert.equal(sent[0].body, null)
+})
+
+test('the address lookup stops quietly when the selection is cleared', async () => {
+    geocoderXhr()
+    const f = fixture(async () => ({ features: [] }))
+    f.instance.getGeocodeBaseUrl = () => 'https://geocode.example.com/GeocodeServer'
+    f.instance.geocodeToken = async () => ''
+    let goToOptions
+    f.instance.state.mapView = { view: { zoom: 12, goTo: async (_target, options) => { goToOptions = options; f.instance.cancelWork() } } }
+    globalThis.TestXHR = class {
+        open() {} setRequestHeader() {}
+        send() { this.status = 200; this.response = { spatialReference: { wkid: 4326 }, candidates: [{ address: 'A', location: { x: 1, y: 2 } }] }; this.onload() }
+    }
+    f.instance.sketchLayer = { add() {}, remove() {} }
+    await f.instance.pickAddressSuggestion({ text: 'A', magicKey: 'k' })
+    assert.equal(goToOptions.signal.aborted, true)
+    assert.equal(f.instance.state.addressSearchLoading, false)
+    assert.equal(f.instance.state.searchedAddress ?? null, null)
+})
+
+test('the hidden drawing and selection layers have translated titles', () => {
+    assert.equal(typeof messages.sketchLayerTitle, 'string')
+    assert.equal(typeof messages.selectionLayerTitle, 'string')
+    assert.ok(!/title: 'Sketch Layer'|title: 'Mailing Label Selection Graphics'/.test(widgetSource))
+    assert.match(widgetSource, /title: __t\('sketchLayerTitle'\)/)
+    assert.match(widgetSource, /title: __t\('selectionLayerTitle'\)/)
 })
