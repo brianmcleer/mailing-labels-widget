@@ -898,6 +898,34 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         this.addFallbackHighlightGraphics(features, recordLayer);
     }
 
+    /**
+     * Redraw the highlight for every record in every selection. Used whenever a selection is
+     * added to or taken away from, so the records selected earlier stay highlighted (a plain
+     * highlightSelectedFeatures call would show only the newest ones). A record in two
+     * overlapping selections is drawn once.
+     */
+    highlightSelections = (selections: Selection[], layer = this.state.selectedLayer) => {
+        this.clearAllHighlights();
+        const features: any[] = [];
+        const seen = new Set<string>();
+        let recordLayer = layer;
+        for (const selection of selections || []) {
+            for (const feature of selection?.features || []) {
+                if (!feature) continue;
+                const sourceLayer = feature.layer;
+                const ownLayer = this.isOutsideMap(sourceLayer) ? sourceLayer : layer;
+                if (!features.length) recordLayer = ownLayer;
+                const oid = feature.attributes?.[ownLayer?.objectIdField || 'OBJECTID'];
+                const key = oid === undefined || oid === null ? '' : `${ownLayer?.url || ownLayer?.id || ''}|${oid}`;
+                if (key && seen.has(key)) continue;
+                if (key) seen.add(key);
+                features.push(feature);
+            }
+        }
+        this.setState({ selectedFeatures: features });
+        if (features.length) this.addFallbackHighlightGraphics(features, recordLayer);
+    }
+
     getFallbackHighlightSymbol = (geometryType: string): any => {
         switch (geometryType) {
             case 'point':
@@ -2236,7 +2264,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
                                 const result = await this.state.selectedLayer.queryFeatures(query, this.workOptions());
                                 if (result.features && result.features.length > 0) {
-                                    await this.highlightSelectedFeatures(result.features);
+                                    // Adds to the selection and highlights it with the earlier records
                                     this.addClickedRecord(result.features[0], graphicHit.graphic.geometry);
                                 }
                             }
@@ -2285,7 +2313,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             const shape = found.find(item => item?.geometry)?.geometry
             if (!found.length || !shape) return
 
-            await this.highlightSelectedFeatures(found)
+            // Adds to the selection and highlights it with the earlier records
             this.addClickedRecords(found, shape)
         } catch (error) {
             if (isAbortError(error)) return
@@ -2321,6 +2349,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         }
         const newSelections = [...this.state.selections, selection]
         this.addSelectionGraphic(geometry)
+        this.highlightSelections(newSelections)
         this.setState({
             selections: newSelections,
             selectedFeatureCount: newSelections.reduce((sum, item) => sum + item.featureObjectIds.length, 0)
@@ -2366,9 +2395,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
 
             this.addSelectionGraphic(geometry);
 
-            if (result.features && result.features.length > 0) {
-                await this.highlightSelectedFeatures(result.features);
-            }
+            // Every selection stays highlighted, not only the one just added
+            this.highlightSelections(newSelections);
 
             this.setState({
                 selections: newSelections,
@@ -2798,11 +2826,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             const updatedSelections = [...this.state.selections];
             updatedSelections[updatedSelections.length - 1] = updatedSelection;
 
-            // Clear and re-highlight all features
-            this.clearAllHighlights();
-            for (const selection of updatedSelections) {
-                await this.highlightSelectedFeatures(selection.features);
-            }
+            // Re-highlight every selection, the added record included
+            this.highlightSelections(updatedSelections);
 
             // Calculate total feature count
             const totalCount = updatedSelections.reduce((sum, s) => sum + s.featureObjectIds.length, 0);
@@ -2896,9 +2921,8 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                                 const updatedSelections = [...this.state.selections];
                                 updatedSelections[i] = updatedSelection;
 
-                                // Clear and re-highlight
-                                this.clearAllHighlights();
-                                await this.highlightSelectedFeatures(updatedFeatures);
+                                // Re-highlight every selection, not only the one that lost a record
+                                this.highlightSelections(updatedSelections);
 
                                 // Calculate total feature count
                                 const totalCount = updatedSelections.reduce((sum, s) => sum + s.featureObjectIds.length, 0);
@@ -2949,22 +2973,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         const updatedSelections = this.state.selections.filter(s => s.selectionId !== selectionId);
 
 
-        // Clear ALL highlights
-        this.clearAllHighlights();
-
         // Update state
         this.setState({ selections: updatedSelections });
 
-        // Re-highlight features for remaining selections
-        if (updatedSelections.length > 0) {
-            try {
-                for (const selection of updatedSelections) {
-                    await this.highlightSelectedFeatures(selection.features);
-                }
-            } catch (error) {
-                console.error('Error re-highlighting:', error);
-            }
-        }
+        // Re-highlight the records of every remaining selection (none left: nothing is drawn)
+        this.highlightSelections(updatedSelections);
 
         // Calculate total feature count
         const totalCount = updatedSelections.reduce((sum, s) => sum + s.featureObjectIds.length, 0);

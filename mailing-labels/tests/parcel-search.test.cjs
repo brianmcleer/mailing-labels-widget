@@ -83,6 +83,7 @@ function fixture(queryFeatures, extraImports = {}) {
     instance.state.bufferUnit = 'feet'
     instance.state.widgetOpen = true
     instance.getCurrentActiveLayer = () => layer
+    instance.realClearAllHighlights = instance.clearAllHighlights
     instance.clearAllHighlights = () => {}
     instance.realHighlightSelectedFeatures = instance.highlightSelectedFeatures
     instance.highlightSelectedFeatures = async (_features, target) => { assert.equal(target, layer) }
@@ -676,8 +677,7 @@ test('click selection on a layer outside the map queries the service around the 
     f.instance.props.config = { selectedLayerSource: 'external', selectedLayerUrl: URL0, selectionMethod: 'click', enableGeometrySelection: true }
     f.instance.findSelectedLayer(f.instance.state.mapView)
     await f.settle()
-    const highlighted = [], added = []
-    f.instance.highlightSelectedFeatures = async features => { highlighted.push(features) }
+    const added = []
     f.instance.addSelectedGeometry = geometry => { added.push(geometry) }
     f.instance.state.mapView.view.hitTest = () => { throw new Error('nothing to hit-test for a layer outside the map') }
     await f.instance.onMapClick({ mapPoint: { x: 100, y: 200, spatialReference: { wkid: 2232 } }, stopPropagation() {} })
@@ -688,8 +688,7 @@ test('click selection on a layer outside the map queries the service around the 
     // 6 pixels of slack at a resolution of 2 map units per pixel
     assert.deepEqual([...query.geometry.rings[0][0]], [88, 188])
     assert.deepEqual([...query.geometry.rings[0][2]], [112, 212])
-    assert.equal(highlighted.length, 1)
-    assert.equal(highlighted[0][0], hit)
+    // The selection it is added to does the highlighting, together with the earlier records
     assert.equal(added[0], hit.geometry)
 })
 
@@ -1447,4 +1446,48 @@ test('the hidden drawing and selection layers have translated titles', () => {
     assert.ok(!/title: 'Sketch Layer'|title: 'Mailing Label Selection Graphics'/.test(widgetSource))
     assert.match(widgetSource, /title: __t\('sketchLayerTitle'\)/)
     assert.match(widgetSource, /title: __t\('selectionLayerTitle'\)/)
+})
+
+function highlightFixture() {
+    const f = fixture(async () => ({ features: [] }))
+    const graphics = []
+    f.instance.state.graphicsLayer = {
+        get graphics() { return { filter: test => graphics.filter(test) } },
+        add: graphic => graphics.push(graphic),
+        remove: graphic => graphics.splice(graphics.indexOf(graphic), 1)
+    }
+    // The real method, not the fixture's stand-in
+    f.instance.clearAllHighlights = f.instance.realClearAllHighlights
+    const parcels = { id: 'parcels', objectIdField: 'OID', createQuery: () => ({}) }
+    f.instance.state.selectedLayer = parcels
+    f.instance.getCurrentActiveLayer = () => parcels
+    f.instance.addSelectionGraphic = () => {}
+    const highlighted = () => graphics.filter(g => g.attributes?.isHighlight).map(g => g.attributes.originalObjectId).sort()
+    return { f, graphics, parcels, highlighted }
+}
+
+test('adding to a selection keeps the earlier records highlighted, and removing redraws the rest', async () => {
+    const { f, highlighted } = highlightFixture()
+    const record = oid => ({ attributes: { OID: oid }, geometry: { type: 'polygon' } })
+    f.instance.addClickedRecord(record(1), { type: 'polygon' })
+    f.instance.addClickedRecord(record(2), { type: 'polygon' })
+    f.instance.addClickedRecords([record(3), record(2)], { type: 'polygon' })
+    assert.equal(f.instance.state.selections.length, 3)
+    assert.deepEqual(highlighted(), [1, 2, 3])
+    // Removing one selection area redraws the records of the others
+    await f.instance.removeSelectionById(f.instance.state.selections[0].selectionId)
+    assert.deepEqual(highlighted(), [2, 3])
+    await f.instance.removeSelectionById(f.instance.state.selections[0].selectionId)
+    await f.instance.removeSelectionById(f.instance.state.selections[0].selectionId)
+    assert.deepEqual(highlighted(), [])
+})
+
+test('Add mode by shape highlights the new records together with the earlier ones', async () => {
+    const { f, highlighted } = highlightFixture()
+    const record = oid => ({ attributes: { OID: oid }, geometry: { type: 'polygon' } })
+    f.instance.addClickedRecord(record(1), { type: 'polygon' })
+    f.instance.runLayerQuery = async () => ({ features: [record(4), record(5)] })
+    await f.instance.addSelectedGeometry({ type: 'polygon' })
+    assert.deepEqual(highlighted(), [1, 4, 5])
+    assert.ok(!/await this\.highlightSelectedFeatures\(updatedFeatures\)|for \(const selection of updatedSelections\) \{\s*await this\.highlightSelectedFeatures/.test(widgetSource))
 })

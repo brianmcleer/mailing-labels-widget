@@ -14,6 +14,7 @@ All notable changes to the Mailing Labels widget are recorded here, newest first
 - A hidden layer no longer flashes on for a moment when its records are highlighted.
 - Connecting to a map no longer clears the feature effects and layer view filters that the app or other widgets set.
 - Selections are highlighted even when drawing is turned off in the settings.
+- Adding to a selection (Add mode, click selection, another shape) now keeps the earlier records highlighted. Before, only the newest records were highlighted. Removing a record in Delete mode or removing a selection area redraws the records of every remaining selection, and a record in two overlapping selections is drawn once.
 - A secured address service on your portal or a federated server now works: the signed-in user's token is sent in the request body, never in the address. The settings Test button uses the token too.
 - Layer queries, map zooms and address lookups are cancelled, not only ignored, when the selection is cleared, the widget closes, Escape is pressed, a new drawing starts or the map changes. A cancelled request no longer shows an error. In Select parcels, a new search or lookup cancels the old one, and Stop picking cancels pending picks.
 - The two hidden map layers the widget adds have translated titles.
@@ -25,7 +26,7 @@ All notable changes to the Mailing Labels widget are recorded here, newest first
 ### Tests
 
 - New tests for popup control (map component and view fallback, restoring the app's setting, several holds at once, map switch), the widget's holds while open, in Add and Delete modes and during parcel picking, keeping the map's graphics, the token in the request body and the translated address errors.
-- New tests for the geometry operators under both SDK naming schemes, highlights that use no layer view and leave hidden layers hidden, cancelling a selection, the address lookup and parcel picks, the address service token (POST for a secured service, plain GET for a public one) and the translated layer titles.
+- New tests for the geometry operators under both SDK naming schemes, highlights that use no layer view and leave hidden layers hidden, cancelling a selection, the address lookup and parcel picks, the address service token (POST for a secured service, plain GET for a public one), the translated layer titles, and highlights that keep every selection when one is added or removed.
 
 ## 1.8.1 (2026-12-03)
 
