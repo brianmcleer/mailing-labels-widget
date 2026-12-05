@@ -23,3 +23,6 @@ desktop.ini
 
 # Community attachment zips built by publish-all.ps1 never get committed
 *.zip
+
+# Cowork working folder (scratch output, never source)
+Claude outputs/
