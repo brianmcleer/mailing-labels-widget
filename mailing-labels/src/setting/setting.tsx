@@ -24,6 +24,7 @@ const __t = (id: string, values?: { [key: string]: any }): string => {
 interface Config {
     showHelp?: boolean
     enableReviewList?: boolean
+    enableDataAction?: boolean
     useMapWidgetIds?: string[] | any // Allow both regular array and ImmutableArray
     enableParcelSearch?: boolean
     parcelSearchLayer?: 'physical' | 'owner'
@@ -1566,6 +1567,19 @@ export default class Setting extends React.PureComponent<SettingProps, State> {
                                 />
                             </SettingRow>
                             {this.descRow(__t("reviewListSettingHelp"))}
+                            <SettingRow tag="label" label={__t("uiOfferDataAction")}>
+                                <Switch
+                                    checked={this.props.config?.enableDataAction === true}
+                                    onChange={(evt: any) => {
+                                        this.props.onSettingChange({
+                                            id: this.props.id,
+                                            config: (this.props.config as any).set('enableDataAction', evt.target.checked)
+                                        })
+                                    }}
+                                    aria-label={__t("uiOfferDataAction")}
+                                />
+                            </SettingRow>
+                            {this.descRow(__t("dataActionSettingHelp"))}
                         </SettingSection>
 
                         {/* Map behavior */}

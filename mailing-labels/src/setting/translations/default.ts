@@ -59,6 +59,8 @@
   sortByLabelAToZ: "{label} (A to Z)",
   uiShowReviewList: "Show Review list",
   reviewListSettingHelp: "Lets users see every selected record and remove some before PDF, Print or CSV export. Set an ID field such as the parcel PID under each field mapping.",
+  uiOfferDataAction: 'Offer Mailing labels as a data action',
+  dataActionSettingHelp: 'Adds Mailing labels to the action menus of other widgets, such as a Table, a Select widget or a right-click menu. The records picked there are used like a drawn selection, with the buffer distance set in this widget.',
   reviewIdField: "ID field (Review list)",
   reviewIdFieldHelp: "Shown first on each row of the runtime Review list, for example the parcel ID (PID). Not printed on labels. Leave empty to show name and address only.",
   parcelOwnerOnlySettingsHelp: "Available only for Owner addresses. Parcel selection appears after Draw selection and before Output; it is hidden for Physical addresses.",

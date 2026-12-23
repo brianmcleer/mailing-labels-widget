@@ -8,7 +8,8 @@ import { recipientName, recipientSortKey } from './name-field'
 import { csvHeaders, customLabel } from './field-labels'
 import { PopupHold, closeOpenPopup } from './popup-hold'
 import type { PopupTarget } from './popup-hold'
-import { loadGeometryOperators, bufferGeometry, geometriesIntersect, geometriesEqual, geometryContains, planarDistance } from './geometry-ops'
+import { loadGeometryOperators, bufferGeometry, geometriesIntersect, geometriesEqual, geometryContains, planarDistance, unionGeometries } from './geometry-ops'
+import { dataActionEnabled, isRecordPayload } from './record-action'
 import { WorkCanceller, isAbortError } from './abort-work'
 import type { LabelKey } from './field-labels'
 import ParcelSearch from './components/ParcelSearch'
@@ -42,6 +43,8 @@ import Polygon from 'esri/geometry/Polygon'
 import Point from 'esri/geometry/Point'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import SpatialReference from 'esri/geometry/SpatialReference'
+// @ts-ignore -- Experience Builder resolves the Maps SDK runtime module.
+import { fromJSON as geometryFromJSON } from 'esri/geometry/support/jsonUtils'
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS 5.x declaration; webpack resolves the runtime module.
 import SketchViewModel from "esri/widgets/Sketch/SketchViewModel";
 // @ts-ignore -- EB 1.21/Visual Studio misclassifies this ArcGIS declaration; webpack resolves it.
@@ -437,6 +440,10 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
     // We dedupe by timestamp so a single right-click action only triggers one
     // selection, even though the sender does staggered retries.
     private lastActionPointTimestamp: number = 0;
+    // Mailing labels data action: the same idea for records another widget sent.
+    private lastActionRecordsTimestamp: number = 0;
+    private actionRecordsRetries: number = 0;
+    private actionRecordsTimer: number | null = null;
 
     /** Valid values for the Sort dropdown; anything else falls back to 'none'. */
     private static readonly SORT_OPTIONS: SortOption[] = ['none', 'name', 'city', 'state', 'zip'];
@@ -581,6 +588,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         // pushed an actionPoint into our mutableStateProps before we mounted.
         // The sender does staggered retries, so this is mostly belt-and-suspenders.
         this.processRightClickAction();
+        this.processRecordAction();
 
         // Debug: Log the configuration to verify default address type
 
@@ -665,9 +673,11 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
         // MutableStoreManager. Dedupe inside processRightClickAction by
         // timestamp so the sender's staggered retries don't double-fire.
         this.processRightClickAction();
+        this.processRecordAction();
     }
 
     componentWillUnmount() {
+        if (this.actionRecordsTimer !== null) { window.clearTimeout(this.actionRecordsTimer); this.actionRecordsTimer = null; }
         this.cancelWork();
         this.layerResolveToken++;
         document.removeEventListener('keydown', this.handleKeyDown)
@@ -1213,6 +1223,63 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
             );
         } catch (err) {
             console.error('Mailing Labels: Error processing right-click action', err);
+        }
+    };
+
+    // Mailing labels data action. Another widget (a Table, a Select widget, a right-click
+    // menu) handed over records; their shapes arrive as plain JSON in
+    // `mutableStateProps.actionRecords`. Several shapes are merged into one, and that one
+    // goes through handleExternalGeometry like a drawn shape, so the buffer the person has
+    // set, the highlights and the address query are all reused unchanged.
+    private processRecordAction = () => {
+        try {
+            if (!dataActionEnabled(this.props.config)) return;
+            const payload = (this.props as any).mutableStateProps?.actionRecords;
+            if (!isRecordPayload(payload) || payload.timestamp === this.lastActionRecordsTimestamp) return;
+
+            // The action itself can open the widget, so the records can arrive before the map
+            // is connected and before the address layer has been found. Wait for both.
+            const viewReady = !!this.state.mapView?.view;
+            if (!viewReady || !this.getCurrentActiveLayer()) {
+                // One wait at a time: every re-render calls this too.
+                if (this.actionRecordsTimer !== null) return;
+                if (this.actionRecordsRetries < 30) {
+                    this.actionRecordsRetries++;
+                    this.actionRecordsTimer = window.setTimeout(() => { this.actionRecordsTimer = null; this.processRecordAction(); }, 400);
+                    return;
+                }
+                if (!viewReady) {
+                    this.actionRecordsRetries = 0;
+                    this.lastActionRecordsTimestamp = payload.timestamp;
+                    this.showMessage('error', __t("dataActionNoMap"));
+                    return;
+                }
+                // The map is there but no address layer was found: go on, and the selection
+                // step says so the same way it does for a drawn shape.
+            }
+            this.actionRecordsRetries = 0;
+            this.lastActionRecordsTimestamp = payload.timestamp;
+            this.beacon?.action('data-action');
+
+            const shapes = payload.geometries.map((json: any) => geometryFromJSON(json)).filter((g: any) => !!g);
+            if (shapes.length === 0) { this.showMessage('error', __t("dataActionFailed")); return; }
+            let geometry: any = shapes[0];
+            if (shapes.length > 1) {
+                // An extent cannot be merged; its outline can.
+                const mergeable = shapes.map((g: any) => (g.type === 'extent' ? Polygon.fromExtent(g) : g));
+                geometry = unionGeometries(mergeable) || mergeable[0];
+            }
+
+            const run = () => {
+                void this.handleExternalGeometry(new CustomEvent('data-action', { detail: { geometry } }));
+                if (payload.skipped > 0) {
+                    this.showMessage('warning', __t("dataActionSomeSkipped", { used: payload.geometries.length, received: payload.received }));
+                }
+            };
+            if (!this.state.widgetOpen) this.setState({ widgetOpen: true }, run); else run();
+        } catch (err) {
+            console.error('Mailing Labels: Error processing records from a data action', err);
+            this.showMessage('error', __t("dataActionFailed"));
         }
     };
 
@@ -4673,6 +4740,7 @@ export default class MailingLabelWidget extends React.PureComponent<RuntimeWidge
                 mapConnected: !!mapWidgetId,
                 geometrySelection: (enableGeometrySelection !== false) && !!mapWidgetId,
                 parcelSearch: parcelVisible,
+                dataAction: dataActionEnabled(this.props.config),
                 reviewList: reviewListOn,
                 addressSearch: !!(this.props.config?.geocodeUrl && String(this.props.config.geocodeUrl).trim()),
                 ownerAddresses: showAddressTypeSelection,

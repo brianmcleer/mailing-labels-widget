@@ -14,6 +14,8 @@ export interface HelpFeatures {
   /** The address search box is shown (config.geocodeUrl is set). */
   addressSearch: boolean
   parcelSearch?: boolean
+  /** The builder turned on the Mailing labels data action (config.enableDataAction === true). */
+  dataAction?: boolean
   /** The Review list card is shown (config.enableReviewList !== false). */
   reviewList?: boolean
   /** Both Physical and Owner address types are offered (the Owner/Physical switch shows). */
@@ -46,6 +48,15 @@ export function buildHelpSections (t: T, f: HelpFeatures): HelpSection[] {
       title: t('helpSelectTitle'),
       intro: t('helpSelectIntro'),
       body: [t('helpSelect1'), t('helpSelect2'), t('helpSelect3')]
+    })
+  }
+
+  if (f.dataAction) {
+    sections.push({
+      key: 'data-action',
+      icon: 'send',
+      title: t('_action_mailingLabels_label'),
+      body: [t('helpDataAction')]
     })
   }
 

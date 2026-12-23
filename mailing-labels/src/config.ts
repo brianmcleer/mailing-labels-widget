@@ -12,6 +12,9 @@ export interface Config {
   /** Show the runtime Review list (see selected records, remove some before export).
    *  Undefined means on. When off, the card, its help section and any removals are ignored. */
   enableReviewList?: boolean
+  /** Offer "Mailing labels" as a data action to other widgets (Table, Select, a right-click menu).
+   *  Off unless exactly true, so apps built before this setting existed are unchanged. */
+  enableDataAction?: boolean
     /** Array of map widget IDs that this widget can connect to */
     useMapWidgetIds?: string[]
 

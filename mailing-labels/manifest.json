@@ -2,7 +2,7 @@
   "name": "mailing-labels",
   "label": "Mailing Labels",
   "type": "widget",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "exbVersion": "1.22.0",
   "author": "Brian McLeer",
   "description": "Generate mailing labels from web map layer data with address search, partial sheet support, Avery formats, and CSV or PDF output.",
@@ -69,6 +69,14 @@
       "types": [
         "WebMap"
       ]
+    }
+  ],
+  "dataActions": [
+    {
+      "name": "mailingLabels",
+      "label": "Mailing labels",
+      "uri": "actions/mailing-labels-data-action",
+      "icon": "runtime/assets/pin.svg"
     }
   ],
   "messageActions": [

@@ -268,6 +268,11 @@ export default {
     helpSelect1: 'Pick a draw tool (Point, Line, Polygon, Rectangle, or Circle), then draw on the map. Everything inside is selected.',
     helpSelect2: 'Turn on Buffer to also catch records within a set distance of what you drew. Set the distance and unit next to it.',
     helpSelect3: 'The count at the top shows how many records are selected. Click Clear to start over.',
+    helpDataAction: 'Other widgets can send records here. In a table, a selection or a right-click menu, pick Mailing labels. Their shapes are used like a drawn selection, with the Buffer distance set here.',
+    dataActionNoMap: 'The records could not be used because the map is not ready. Open the widget and try again.',
+    dataActionSomeSkipped: '{used} of {received} records were used. Records with no shape, or a different kind of shape than the first, were left out.',
+    dataActionFailed: 'The records sent from the other widget could not be used.',
+    _action_mailingLabels_label: 'Mailing labels',
 
     // Address search
     helpSearchTitle: 'Finding an address',

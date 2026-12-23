@@ -23,6 +23,7 @@ Drawing and the older add/delete tools are disabled while parcel picking is acti
 
 - Address search with type-ahead suggestions, map zoom, and a pin marker at the geocoded location
 - Drawing tools: point, multipoint, line, polygon, rectangle, and circle
+- Optional data action: other widgets (a Table, a Select widget, a right-click menu) can send their records here with **Mailing labels**. Off by default; turn on **Offer Mailing labels as a data action** in the settings
 - Click-to-select against individual features: a click selects the clicked record only
 - Selection follows what the map shows: layer filters and the map's time extent apply
 - Optional buffer around drawn or clicked geometry in feet, meters, kilometers, or miles
@@ -159,7 +160,7 @@ Version 1.1.5 connects helper headings, label-format descriptions, selection not
 
 ## Parcel search validation
 
-Run `node --test tests/parcel-search.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, renamed address parts, services that ignore the selection shape, map popups that go back to the app's own setting, cancelled queries, the geometry operators under both SDK naming schemes, highlights that leave hidden layers hidden, the address service token, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
+Run `node --test tests/parcel-search.test.cjs tests/record-action.test.cjs` with Node 22.18+ and the Experience Builder client installed. Set `EXB_CLIENT` when the client is outside `C:/arcgis-experience-builder-1.22/client`. The tests cover query escaping, numeric identifiers, duplicate matches, layer filters, full parcel geometry, buffering, address-layer targeting, stale requests, the Review list (deduping, Remove/Restore, export exclusion, and reset on clear), layers that are not in the map (URL rules, filters, loading, highlighting and click selection), split first and last names, click selection of a single record, tables linked to a map layer by a matching field, renamed address parts, services that ignore the selection shape, map popups that go back to the app's own setting, cancelled queries, the geometry operators under both SDK naming schemes, highlights that leave hidden layers hidden, the address service token, and the playbook pins (jimu-ui controls only, theme tokens only, one live region, no em dashes). Before publishing, test Select parcels in the Builder and runtime against the configured parcel service, with zero and positive buffers and both address types.
 
 ### Compact runtime layout
 

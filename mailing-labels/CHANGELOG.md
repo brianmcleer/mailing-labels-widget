@@ -2,6 +2,24 @@
 
 All notable changes to the Mailing Labels widget are recorded here, newest first.
 
+## 1.9.0 (2026-12-23)
+
+### Added
+- Mailing labels data action (off by default). Turn on **Offer Mailing labels as a data action** in the settings and other widgets list Mailing labels in their action menus: a Table, a Select or List widget, or the Right Click widget's menu. The records picked there are handed to this widget and their shapes are used like a drawn selection, with the buffer distance that is set. Several records are merged into one shape first.
+- Up to 500 records are taken at a time. Records with no shape, or a different kind of shape than the first, are left out and the widget says how many were used.
+- Help guide: a Mailing labels section, shown only when the setting is on.
+
+### Changed
+- `src/vendor-shims.d.ts` is new: editor-only declarations for the data action. It stays out of the release zip like the other shim files.
+
+### Tests
+- `tests/record-action.test.cjs`: 9 tests for the off-by-default setting, the payload built from another widget's records, the action itself and the help text. Run both files with `node --test tests/parcel-search.test.cjs tests/record-action.test.cjs`.
+
+### Notes
+- Apps already built are unchanged until the setting is turned on.
+- Translations: the new text is English until the next `exb-i18n sync`.
+- Seen in a running app (EB 1.22, Chrome) from the Right Click widget's menu: Mailing labels on a park polygon opened this widget and selected the owner of that parcel. Not yet tried from a Table or Select widget, or with several records at once.
+
 ## 1.8.2 (2026-12-04)
 
 ### Fixed
